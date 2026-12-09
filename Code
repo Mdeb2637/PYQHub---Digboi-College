@@ -1,0 +1,395 @@
+```html
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PYQHub — Question Paper &amp; Solution Archive</title>
+  <!-- Tailwind CSS for responsive student-friendly layout and dark/light styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Dynamic CSS custom properties controlled by Admin settings */
+    :root {
+      --pyq-accent: #2563eb;
+      --pyq-accent-hover: #1d4ed8;
+      --pyq-accent-soft: rgba(37, 99, 235, 0.14);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    .accent-bg {
+      background-color: var(--pyq-accent);
+    }
+    .accent-bg:hover {
+      background-color: var(--pyq-accent-hover);
+    }
+    .accent-text {
+      color: var(--pyq-accent);
+    }
+    .accent-border {
+      border-color: var(--pyq-accent);
+    }
+    .accent-soft-bg {
+      background-color: var(--pyq-accent-soft);
+    }
+
+    .modal-backdrop {
+      background-color: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+    }
+
+    /* Subtle custom scrollbar for clean desktop and mobile browsing */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.55);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-blue-500/20">
+
+  <!-- ===================================================================== -->
+  <!-- STICKY TOP NAVIGATION BAR                                             -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+
+      <!-- Left: Brand Identity & Backend Status -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button
+          type="button"
+          onclick="resetAllFilters()"
+          class="flex items-center gap-2.5 text-left group cursor-pointer focus:outline-none"
+          title="Return to all papers"
+        >
+          <span id="brand-icon-wrap" class="w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center shadow-sm shrink-0"></span>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="nav-brand-title" class="font-display font-bold text-base sm:text-lg tracking-tight text-slate-900 dark:text-white">PYQHub</span>
+              <span id="nav-college-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-full accent-soft-bg accent-text">Digboi College</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <span id="sync-status-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span id="sync-status-label">Local &amp; Live Tab Sync</span>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Center: Global Search Input (/ shortcut) -->
+      <div class="order-3 lg:order-2 w-full lg:flex-1 lg:max-w-md relative">
+        <span id="search-input-icon" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex items-center justify-center"></span>
+        <input
+          id="global-search-input"
+          type="search"
+          oninput="handleSearchInput(event)"
+          placeholder="Search paper name, subject, year, sem, stream... (Press /)"
+          aria-label="Search question papers"
+          class="w-full pl-9 pr-14 py-1.5 sm:py-2 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+        />
+        <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded border border-slate-300 dark:border-slate-600 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">/</span>
+      </div>
+
+      <!-- Right: Primary Action Buttons (Always visible & never clipped) -->
+      <div class="order-2 lg:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button
+          type="button"
+          onclick="openAddPyqModal()"
+          class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
+        >
+          <span id="add-pyq-btn-icon" class="w-4 h-4 flex items-center justify-center"></span>
+          <span>+ Add a PYQ</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="openManualModal()"
+          class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer"
+          title="Open Student User Manual"
+        >
+          <span id="manual-btn-icon" class="w-4 h-4 flex items-center justify-center"></span>
+          <span class="hidden md:inline">User Manual</span>
+          <span class="md:hidden">Manual</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="toggleThemeMode()"
+          aria-label="Toggle dark or light theme"
+          title="Toggle Dark / Light Mode"
+          class="shrink-0 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition cursor-pointer"
+        >
+          <span id="theme-toggle-icon" class="w-4 h-4 flex items-center justify-center"></span>
+        </button>
+
+        <button
+          id="admin-nav-btn"
+          type="button"
+          onclick="handleAdminButtonClick()"
+          class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer"
+          title="Admin Portal & Shared Backend Settings"
+        >
+          <span id="admin-btn-icon" class="w-4 h-4 flex items-center justify-center"></span>
+          <span id="admin-btn-label">Admin</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT AREA                                                     -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-5">
+
+    <!-- Admin Unlocked Banner (Only visible when Admin mode is unlocked) -->
+    <section id="admin-active-banner" class="hidden rounded-2xl border border-amber-400/50 bg-amber-50/90 dark:bg-amber-950/35 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm">
+        <span id="admin-banner-icon" class="w-5 h-5 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0"></span>
+        <div>
+          <span class="font-bold text-amber-900 dark:text-amber-200">Admin Mode Active</span>
+          <span class="text-amber-800 dark:text-amber-300/90 ml-1.5">You can customize branding, configure Supabase/Firebase, manage feedback, and delete papers.</span>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onclick="openAdminDashboardModal('customize')"
+          class="px-3 py-1.5 rounded-xl accent-bg text-white text-xs font-bold shadow-sm cursor-pointer"
+        >
+          Admin Settings &amp; Backend
+        </button>
+        <button
+          type="button"
+          onclick="lockAdminMode()"
+          class="px-3 py-1.5 rounded-xl border border-amber-400/60 bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-200 text-xs font-semibold cursor-pointer"
+        >
+          Lock Admin
+        </button>
+      </div>
+    </section>
+
+    <!-- Stream Filter Pills (Exact 8 Streams + All) -->
+    <section aria-label="Academic stream filters" class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 shadow-sm">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Streams &amp; Classes</span>
+        <button
+          type="button"
+          onclick="resetAllFilters()"
+          class="text-xs font-semibold accent-text hover:underline cursor-pointer"
+        >
+          Reset Filters
+        </button>
+      </div>
+      <div id="stream-pills-container" class="flex flex-wrap items-center gap-1.5 sm:gap-2"></div>
+
+      <!-- Secondary Dynamic Dropdown Filters -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 mt-3.5 pt-3.5 border-t border-slate-100 dark:border-slate-800">
+        <div>
+          <label for="filter-department" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Department / Subject</label>
+          <select
+            id="filter-department"
+            onchange="handleFilterChange()"
+            class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          >
+            <option value="">All Departments</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filter-year" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Exam Year</label>
+          <select
+            id="filter-year"
+            onchange="handleFilterChange()"
+            class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          >
+            <option value="">All Years</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filter-sem" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Semester / Term</label>
+          <select
+            id="filter-sem"
+            onchange="handleFilterChange()"
+            class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          >
+            <option value="">All Semesters</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filter-answer-key" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Answer Key</label>
+          <select
+            id="filter-answer-key"
+            onchange="handleFilterChange()"
+            class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          >
+            <option value="">All Papers</option>
+            <option value="yes">Answer Key Included</option>
+            <option value="no">Without Answer Key</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filter-sort" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Sort By</label>
+          <select
+            id="filter-sort"
+            onchange="handleFilterChange()"
+            class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          >
+            <option value="newest">Newest Uploaded</option>
+            <option value="year_desc">Year (High to Low)</option>
+            <option value="year_asc">Year (Low to High)</option>
+            <option value="solutions_desc">Most Solutions</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Summary Bar -->
+    <section class="flex flex-wrap items-center justify-between gap-2 px-1">
+      <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+        <span id="results-count-badge" class="font-bold text-slate-900 dark:text-white">0</span>
+        <span id="results-count-label">Question Papers</span>
+        <span class="text-slate-300 dark:text-slate-700">•</span>
+        <span id="total-solutions-label" class="text-slate-500 dark:text-slate-400">0 Solutions</span>
+      </div>
+      <div class="text-xs text-slate-500 dark:text-slate-400">
+        Click any paper to view questions or <strong class="text-slate-700 dark:text-slate-200">Add Solution</strong>.
+      </div>
+    </section>
+
+    <!-- Papers Grid / Blank Slate Empty State -->
+    <section id="papers-container"></section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- FOOTER (Copyright, Feedback Option & Digboi College Syllabus Link)    -->
+  <!-- ===================================================================== -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 py-4 px-3 sm:px-6 text-xs text-slate-600 dark:text-slate-400 mt-10">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-center sm:text-left">
+        <span id="footer-book-icon" class="w-4 h-4 accent-text inline-flex items-center justify-center"></span>
+        <span>
+          <strong class="text-slate-800 dark:text-slate-200">© All rights reserved.</strong>
+          <span id="footer-brand-name" class="font-semibold text-slate-700 dark:text-slate-300">PYQHub</span>
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center sm:justify-end gap-4">
+        <button
+          type="button"
+          onclick="openFeedbackModal()"
+          class="font-semibold text-slate-700 dark:text-slate-200 hover:underline cursor-pointer"
+        >
+          Feedback
+        </button>
+
+        <a
+          href="https://share.google/fXHdlMUOKko5D9lU7"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Syllabus – Digboi College"
+          class="font-semibold accent-text hover:underline inline-flex items-center gap-1"
+        >
+          <span>Syllabus – Digboi College</span>
+          <span id="footer-external-icon" class="w-3.5 h-3.5 inline-flex items-center justify-center"></span>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: ADD A PYQ (Exact 5 Required Items + Optional Notes/File)     -->
+  <!-- ===================================================================== -->
+  <div id="add-pyq-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="add-pyq-header-icon" class="w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center"></div>
+          <div>
+            <h2 class="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">Add a PYQ</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Upload a Previous Year Question paper for fellow students</p>
+          </div>
+        </div>
+        <button id="close-add-pyq-btn" type="button" onclick="closeAddPyqModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"></button>
+      </div>
+
+      <form id="add-pyq-form" onsubmit="handleAddPyqSubmit(event)" class="p-5 space-y-4 text-sm">
+        <!-- 1. Year* and 2. Sem* -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="pyq-year" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+              1. Year <span class="text-red-500">*</span>
+            </label>
+            <input
+              id="pyq-year"
+              type="number"
+              min="1990"
+              max="2099"
+              required
+              placeholder="e.g., 2025"
+              class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            />
+          </div>
+
+          <div>
+            <label for="pyq-sem" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+              2. Sem <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="pyq-sem"
+              required
+              class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            >
+              <option value="">Select Semester / Term</option>
+              <option value="Sem 1">Sem 1</option>
+              <option value="Sem 2">Sem 2</option>
+              <option value="Sem 3">Sem 3</option>
+              <option value="Sem 4">Sem 4</option>
+              <option value="Sem 5">Sem 5</option>
+              <option value="Sem 6">Sem 6</option>
+              <option value="Sem 7">Sem 7</option>
+              <option value="Sem 8">Sem 8</option>
+              <option value="Annual">Annual</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Stream selector (8 streams) + 3. Department* -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="pyq-stream" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+              Stream / Programme <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="pyq-stream"
+              required
+              onchange="handlePyqStreamChange()"
+              class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            ><
