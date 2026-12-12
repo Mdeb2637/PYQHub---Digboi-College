@@ -1,0 +1,3435 @@
+<!DOCTYPE html>
+<html lang="en" class="dark">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PYQHub — Digboi College</title>
+  <!-- Supabase JS v2 SDK for Auth, PostgreSQL Database, Storage & Realtime -->
+  <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+  <!-- Tailwind CSS for responsive student-friendly layout and dark/light styling -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'system-ui', '-apple-system', 'BlinkMacSystemFont', 'Segoe UI', 'Roboto', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'Inter', 'system-ui', 'sans-serif'],
+            mono: ['JetBrains Mono', 'ui-monospace', 'SFMono-Regular', 'Menlo', 'monospace']
+          }
+        }
+      }
+    };
+  </script>
+  <style>
+    /* Dynamic CSS custom properties controlled by Admin settings */
+    :root {
+      --pyq-accent: #2563eb;
+      --pyq-accent-hover: #1d4ed8;
+      --pyq-accent-soft: rgba(37, 99, 235, 0.14);
+    }
+
+    body {
+      font-family: 'Inter', system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    }
+
+    .accent-bg {
+      background-color: var(--pyq-accent);
+    }
+    .accent-bg:hover {
+      background-color: var(--pyq-accent-hover);
+    }
+    .accent-text {
+      color: var(--pyq-accent);
+    }
+    .accent-border {
+      border-color: var(--pyq-accent);
+    }
+    .accent-soft-bg {
+      background-color: var(--pyq-accent-soft);
+    }
+
+    .modal-backdrop {
+      background-color: rgba(2, 6, 23, 0.72);
+      backdrop-filter: blur(4px);
+    }
+
+    /* Subtle custom scrollbar for clean desktop and mobile browsing */
+    ::-webkit-scrollbar {
+      width: 8px;
+      height: 8px;
+    }
+    ::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    ::-webkit-scrollbar-thumb {
+      background: rgba(100, 116, 139, 0.35);
+      border-radius: 9999px;
+    }
+    ::-webkit-scrollbar-thumb:hover {
+      background: rgba(100, 116, 139, 0.55);
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col bg-slate-50 text-slate-900 dark:bg-slate-950 dark:text-slate-100 antialiased selection:bg-blue-500/20">
+
+  <!-- ===================================================================== -->
+  <!-- STICKY TOP NAVIGATION BAR                                             -->
+  <!-- ===================================================================== -->
+  <header class="sticky top-0 z-40 border-b border-slate-200 dark:border-slate-800 bg-white/95 dark:bg-slate-900/95 backdrop-blur">
+    <div class="max-w-7xl mx-auto px-3 sm:px-6 py-2.5 flex flex-wrap lg:flex-nowrap items-center justify-between gap-2.5">
+
+      <!-- Left: Brand Identity & Backend Status -->
+      <div class="flex items-center gap-2.5 shrink-0">
+        <button
+          type="button"
+          onclick="resetAllFilters()"
+          class="flex items-center gap-2.5 text-left group cursor-pointer focus:outline-none"
+          title="Return to all papers"
+        >
+          <span id="brand-icon-wrap" class="w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center shadow-sm shrink-0"></span>
+          <div>
+            <div class="flex items-center gap-2">
+              <span id="nav-brand-title" class="font-display font-bold text-base sm:text-lg tracking-tight text-slate-900 dark:text-white">PYQHub</span>
+              <span id="nav-college-badge" class="hidden sm:inline-flex items-center px-2 py-0.5 text-[11px] font-semibold rounded-full accent-soft-bg accent-text">Digboi College</span>
+            </div>
+            <div class="flex items-center gap-1.5 text-[11px] text-slate-500 dark:text-slate-400">
+              <span id="sync-status-dot" class="inline-block w-2 h-2 rounded-full bg-emerald-500"></span>
+              <span id="sync-status-label">Supabase Live Sync</span>
+            </div>
+          </div>
+        </button>
+      </div>
+
+      <!-- Center: Global Search Input (/ shortcut) -->
+      <div class="order-3 lg:order-2 w-full lg:flex-1 lg:max-w-md relative">
+        <span id="search-input-icon" class="w-4 h-4 text-slate-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none flex items-center justify-center"></span>
+        <input
+          id="global-search-input"
+          type="search"
+          oninput="handleSearchInput(event)"
+          placeholder="Search paper name, subject, year, sem, stream... (Press /)"
+          aria-label="Search question papers"
+          class="w-full pl-9 pr-14 py-1.5 sm:py-2 text-xs sm:text-sm rounded-xl bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white placeholder-slate-400 focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+        />
+        <span class="hidden sm:inline-flex items-center px-1.5 py-0.5 text-[10px] font-mono rounded border border-slate-300 dark:border-slate-600 text-slate-400 absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">/</span>
+      </div>
+
+      <!-- Right: Primary Action Buttons (Always visible & never clipped) -->
+      <div class="order-2 lg:order-3 flex items-center gap-1.5 sm:gap-2 shrink-0">
+        <button
+          type="button"
+          onclick="openAddPyqModal()"
+          class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold shadow-sm transition cursor-pointer"
+        >
+          <span id="add-pyq-btn-icon" class="w-4 h-4 flex items-center justify-center"></span>
+          <span>Add a PYQ</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="openManualModal()"
+          class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer"
+          title="Open Student User Manual"
+        >
+          <span id="manual-btn-icon" class="w-4 h-4 flex items-center justify-center"></span>
+          <span class="hidden md:inline">User Manual</span>
+          <span class="md:hidden">Manual</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="toggleThemeMode()"
+          aria-label="Toggle dark or light theme"
+          title="Toggle Dark / Light Mode"
+          class="shrink-0 p-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 transition cursor-pointer"
+        >
+          <span id="theme-toggle-icon" class="w-4 h-4 flex items-center justify-center"></span>
+        </button>
+
+        <!-- Student Auth Status / Sign In & Register Controls -->
+        <div id="auth-nav-container" class="flex items-center gap-1.5 shrink-0">
+          <button
+            id="auth-signin-btn"
+            type="button"
+            onclick="openAuthModal('login')"
+            class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer"
+          >
+            <span id="auth-user-icon" class="w-4 h-4 flex items-center justify-center"></span>
+            <span>Sign In / Register</span>
+          </button>
+
+          <div id="auth-logged-in-group" class="hidden items-center gap-1.5">
+            <span id="auth-user-badge" class="hidden sm:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 text-xs font-semibold max-w-[160px] truncate" title="Logged in student"></span>
+            <button
+              type="button"
+              onclick="handleLogout()"
+              class="shrink-0 whitespace-nowrap inline-flex items-center gap-1 px-2.5 py-1.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-red-50 dark:hover:bg-red-950/40 text-slate-700 dark:text-slate-200 hover:text-red-600 dark:hover:text-red-400 text-xs font-semibold transition cursor-pointer"
+              title="Log out"
+            >
+              <span id="auth-logout-icon" class="w-3.5 h-3.5 flex items-center justify-center"></span>
+              <span>Logout</span>
+            </button>
+          </div>
+        </div>
+
+        <button
+          id="admin-nav-btn"
+          type="button"
+          onclick="handleAdminButtonClick()"
+          class="shrink-0 whitespace-nowrap inline-flex items-center gap-1.5 px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs sm:text-sm font-semibold transition cursor-pointer"
+          title="Admin Portal & Shared Backend Settings"
+        >
+          <span id="admin-btn-icon" class="w-4 h-4 flex items-center justify-center"></span>
+          <span id="admin-btn-label">Admin</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ===================================================================== -->
+  <!-- MAIN CONTENT AREA                                                     -->
+  <!-- ===================================================================== -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-3 sm:px-6 py-5 sm:py-7 space-y-5">
+
+    <!-- Admin Unlocked Banner (Only visible when Admin mode is unlocked) -->
+    <section id="admin-active-banner" class="hidden rounded-2xl border border-amber-400/50 bg-amber-50/90 dark:bg-amber-950/35 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 text-xs sm:text-sm">
+        <span id="admin-banner-icon" class="w-5 h-5 text-amber-600 dark:text-amber-400 flex items-center justify-center shrink-0"></span>
+        <div>
+          <span class="font-bold text-amber-900 dark:text-amber-200">Admin Mode Active</span>
+          <span class="text-amber-800 dark:text-amber-300/90 ml-1.5">You can customize branding, configure Supabase/Firebase, manage feedback, and delete papers.</span>
+        </div>
+      </div>
+      <div class="flex flex-wrap items-center gap-2">
+        <button
+          type="button"
+          onclick="openAdminDashboardModal('customize')"
+          class="px-3 py-1.5 rounded-xl accent-bg text-white text-xs font-bold shadow-sm cursor-pointer"
+        >
+          Admin Settings &amp; Backend
+        </button>
+        <button
+          type="button"
+          onclick="lockAdminMode()"
+          class="px-3 py-1.5 rounded-xl border border-amber-400/60 bg-white dark:bg-slate-900 text-amber-900 dark:text-amber-200 text-xs font-semibold cursor-pointer"
+        >
+          Lock Admin
+        </button>
+      </div>
+    </section>
+
+    <!-- Stream Filter Pills (Exact 8 Streams + All) -->
+    <section aria-label="Academic stream filters" class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 shadow-sm">
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Streams &amp; Classes</span>
+        <button
+          type="button"
+          onclick="resetAllFilters()"
+          class="text-xs font-semibold accent-text hover:underline cursor-pointer"
+        >
+          Reset Filters
+        </button>
+      </div>
+      <div id="stream-pills-container" class="flex flex-wrap items-center gap-1.5 sm:gap-2"></div>
+
+      <!-- Secondary Dynamic Dropdown Filters -->
+      <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-2.5 mt-3.5 pt-3.5 border-t border-slate-100 dark:border-slate-800">
+        <div>
+          <label for="filter-department" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Department / Subject</label>
+          <select
+            id="filter-department"
+            onchange="handleFilterChange()"
+            class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          >
+            <option value="">All Departments</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filter-year" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Exam Year</label>
+          <select
+            id="filter-year"
+            onchange="handleFilterChange()"
+            class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          >
+            <option value="">All Years</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filter-sem" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Semester / Term</label>
+          <select
+            id="filter-sem"
+            onchange="handleFilterChange()"
+            class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          >
+            <option value="">All Semesters</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filter-answer-key" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Answer Key</label>
+          <select
+            id="filter-answer-key"
+            onchange="handleFilterChange()"
+            class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          >
+            <option value="">All Papers</option>
+            <option value="yes">Answer Key Included</option>
+            <option value="no">Without Answer Key</option>
+          </select>
+        </div>
+
+        <div>
+          <label for="filter-sort" class="block text-[11px] font-semibold text-slate-500 dark:text-slate-400 mb-1">Sort By</label>
+          <select
+            id="filter-sort"
+            onchange="handleFilterChange()"
+            class="w-full rounded-xl px-3 py-2 text-xs sm:text-sm bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          >
+            <option value="newest">Newest Uploaded</option>
+            <option value="year_desc">Year (High to Low)</option>
+            <option value="year_asc">Year (Low to High)</option>
+            <option value="solutions_desc">Most Solutions</option>
+          </select>
+        </div>
+      </div>
+    </section>
+
+    <!-- Summary Bar -->
+    <section class="flex flex-wrap items-center justify-between gap-2 px-1">
+      <div class="flex items-center gap-2 text-xs sm:text-sm text-slate-600 dark:text-slate-300">
+        <span id="results-count-badge" class="font-bold text-slate-900 dark:text-white">0</span>
+        <span id="results-count-label">Question Papers</span>
+        <span class="text-slate-300 dark:text-slate-700">•</span>
+        <span id="total-solutions-label" class="text-slate-500 dark:text-slate-400">0 Solutions</span>
+        <button
+          type="button"
+          onclick="syncNowFromRemote(true)"
+          title="Refresh papers from Supabase"
+          class="ml-1 inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800/80 hover:bg-slate-100 dark:hover:bg-slate-800 text-[11px] font-semibold text-slate-600 dark:text-slate-300 cursor-pointer"
+        >
+          <span id="refresh-sync-icon" class="w-3 h-3 flex items-center justify-center"></span>
+          <span>Refresh</span>
+        </button>
+      </div>
+      <div class="text-xs text-slate-500 dark:text-slate-400">
+        Click any paper to view/download or <strong class="text-slate-700 dark:text-slate-200">Add Solution</strong>.
+      </div>
+    </section>
+
+    <!-- Papers Grid / Blank Slate Empty State -->
+    <section id="papers-container"></section>
+  </main>
+
+  <!-- ===================================================================== -->
+  <!-- FOOTER (Copyright, Feedback Option & Digboi College Syllabus Link)    -->
+  <!-- ===================================================================== -->
+  <footer class="border-t border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 py-4 px-3 sm:px-6 text-xs text-slate-600 dark:text-slate-400 mt-10">
+    <div class="max-w-7xl mx-auto flex flex-col sm:flex-row items-center justify-between gap-3">
+      <div class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 text-center sm:text-left">
+        <span id="footer-book-icon" class="w-4 h-4 accent-text inline-flex items-center justify-center"></span>
+        <span>
+          <strong class="text-slate-800 dark:text-slate-200">© All rights reserved.</strong>
+          <span id="footer-brand-name" class="font-semibold text-slate-700 dark:text-slate-300">PYQHub</span>
+        </span>
+      </div>
+
+      <div class="flex flex-wrap items-center justify-center sm:justify-end gap-4">
+        <button
+          type="button"
+          onclick="openFeedbackModal()"
+          class="font-semibold text-slate-700 dark:text-slate-200 hover:underline cursor-pointer"
+        >
+          Feedback
+        </button>
+
+        <a
+          href="https://share.google/fXHdlMUOKko5D9lU7"
+          target="_blank"
+          rel="noopener noreferrer"
+          title="Syllabus – Digboi College"
+          class="font-semibold accent-text hover:underline inline-flex items-center gap-1"
+        >
+          <span>Syllabus – Digboi College</span>
+          <span id="footer-external-icon" class="w-3.5 h-3.5 inline-flex items-center justify-center"></span>
+        </a>
+      </div>
+    </div>
+  </footer>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 1: ADD A PYQ                                                    -->
+  <!-- ===================================================================== -->
+  <div id="add-pyq-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-xl w-full shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="add-pyq-header-icon" class="w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center"></div>
+          <div>
+            <h2 class="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">Add a PYQ</h2>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Upload a Previous Year Question paper for fellow students</p>
+          </div>
+        </div>
+        <button id="close-add-pyq-btn" type="button" onclick="closeAddPyqModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"></button>
+      </div>
+
+      <form id="add-pyq-form" onsubmit="handleAddPyqSubmit(event)" class="p-5 space-y-4 text-sm">
+        <!-- 1. Year* and 2. Sem* -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="pyq-year" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+              1. Year <span class="text-red-500">*</span>
+            </label>
+            <input
+              id="pyq-year"
+              type="number"
+              min="1990"
+              max="2099"
+              required
+              placeholder="e.g., 2025"
+              class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            />
+          </div>
+
+          <div>
+            <label for="pyq-sem" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+              2. Sem <span class="text-red-500">*</span>
+            </label>
+            <select
+              id="pyq-sem"
+              required
+              class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            >
+              <option value="">Select Semester / Term</option>
+              <option value="Sem 1">Sem 1</option>
+              <option value="Sem 2">Sem 2</option>
+              <option value="Sem 3">Sem 3</option>
+              <option value="Sem 4">Sem 4</option>
+              <option value="Sem 5">Sem 5</option>
+              <option value="Sem 6">Sem 6</option>
+              <option value="Sem 7">Sem 7</option>
+              <option value="Sem 8">Sem 8</option>
+              <option value="Annual">Annual</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Subject Category -->
+        <div>
+          <label for="pyq-subject" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+            Subject <span class="text-red-500">*</span>
+          </label>
+          <select
+            id="pyq-subject"
+            required
+            onchange="handlePyqSubjectChange()"
+            class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          >
+            <option value="">Select Subject</option>
+            <option value="Major">Major</option>
+            <option value="Minor">Minor</option>
+            <option value="MDC">MDC</option>
+            <option value="AEC">AEC</option>
+            <option value="SEC">SEC</option>
+            <option value="VAC">VAC</option>
+          </select>
+        </div>
+
+        <!-- Stream / Programme + 3. Department* -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5">
+          <div>
+            <label for="pyq-stream" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+              Stream / Programme <span id="pyq-stream-required" class="text-red-500">*</span>
+            </label>
+            <select
+              id="pyq-stream"
+              required
+              onchange="handlePyqStreamChange()"
+              class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            ></select>
+          </div>
+
+          <div>
+            <label for="pyq-department-select" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+              3. Department <span id="pyq-department-required" class="text-red-500">*</span>
+            </label>
+            <select
+              id="pyq-department-select"
+              class="hidden w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            >
+              <option value="">Select Department</option>
+            </select>
+            <input
+              id="pyq-department"
+              type="text"
+              placeholder="Enter department"
+              class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            />
+          </div>
+        </div>
+
+        <!-- 4. Paper Name* -->
+        <div>
+          <label for="pyq-paper-name" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+            4. Paper Name <span class="text-red-500">*</span>
+          </label>
+          <input
+            id="pyq-paper-name"
+            type="text"
+            required
+            placeholder="e.g., Classical Mechanics & Relativity (DSC-101)"
+            class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          />
+        </div>
+
+        <!-- 5. Answer Key included (checkmark) -->
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 px-3.5 py-2.5">
+          <label for="pyq-answer-key" class="flex items-center gap-2.5 cursor-pointer select-none">
+            <input
+              id="pyq-answer-key"
+              type="checkbox"
+              class="w-4 h-4 rounded accent-blue-600 cursor-pointer"
+            />
+            <span class="text-xs sm:text-sm font-bold text-slate-800 dark:text-slate-100">
+              5. Answer Key included
+            </span>
+          </label>
+        </div>
+
+        <!-- Optional Details: Question Notes, File Attachment & Contributor -->
+        <div class="space-y-3 pt-1">
+          <div>
+            <label for="pyq-notes" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+              Question Paper Notes / Questions Text (Optional)
+            </label>
+            <textarea
+              id="pyq-notes"
+              rows="3"
+              placeholder="Paste questions, exam instructions, or notes about this paper..."
+              class="w-full rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+            ></textarea>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div>
+              <label for="pyq-file" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                Attach File (PDF / Image / TXT, up to 15 MB)
+              </label>
+              <input
+                id="pyq-file"
+                type="file"
+                accept=".pdf,.png,.jpg,.jpeg,.webp,.txt,.md"
+                onchange="handleFileSelection(event, 'pyq')"
+                class="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-slate-200 dark:file:bg-slate-700 file:text-slate-800 dark:file:text-slate-100 hover:file:opacity-90 cursor-pointer"
+              />
+              <p id="pyq-file-preview" class="text-[11px] text-slate-500 dark:text-slate-400 mt-1 truncate"></p>
+            </div>
+
+            <div>
+              <label for="pyq-contributor" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+                Uploaded By (Display Name)
+              </label>
+              <input
+                id="pyq-contributor"
+                type="text"
+                placeholder="e.g., Ananya (B.Sc Sem 4)"
+                class="w-full rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+              />
+            </div>
+          </div>
+        </div>
+
+        <div class="pt-3 flex items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeAddPyqModal()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">
+            Cancel
+          </button>
+          <button id="save-pyq-submit-btn" type="submit" class="px-5 py-2 text-xs sm:text-sm font-bold rounded-xl accent-bg text-white shadow-sm cursor-pointer">
+            Save PYQ Paper
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 2: PAPER VIEWER & SOLUTIONS                                     -->
+  <!-- ===================================================================== -->
+  <div id="paper-viewer-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-5xl w-full shadow-2xl overflow-hidden my-auto max-h-[95vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-start justify-between gap-3">
+        <div class="min-w-0">
+          <div id="viewer-badges" class="flex flex-wrap items-center gap-1.5 mb-1.5"></div>
+          <h2 id="viewer-title" class="font-display font-bold text-base sm:text-xl text-slate-900 dark:text-white break-words"></h2>
+          <p id="viewer-meta" class="text-xs text-slate-500 dark:text-slate-400 mt-1"></p>
+        </div>
+        <button id="close-viewer-btn" type="button" onclick="closePaperViewerModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white shrink-0 cursor-pointer"></button>
+      </div>
+
+      <div id="viewer-body" class="p-5 overflow-y-auto space-y-5 text-sm flex-1"></div>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex flex-wrap items-center justify-between gap-2">
+        <div id="viewer-left-actions" class="flex flex-wrap items-center gap-2"></div>
+        <div class="flex items-center gap-2">
+          <button
+            type="button"
+            onclick="openAddSolutionModal(activeViewingPaperId)"
+            class="inline-flex items-center gap-1.5 px-4 py-2 text-xs sm:text-sm font-bold rounded-xl accent-bg text-white shadow-sm cursor-pointer"
+          >
+            <span id="viewer-add-sol-icon" class="w-4 h-4 flex items-center justify-center"></span>
+            <span>Add Solution</span>
+          </button>
+          <button type="button" onclick="closePaperViewerModal()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">
+            Close
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 3: ADD SOLUTION TO A PAPER (PDF OR IMAGE ONLY)                  -->
+  <!-- ===================================================================== -->
+  <div id="add-solution-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="add-sol-header-icon" class="w-9 h-9 rounded-xl bg-emerald-600 text-white flex items-center justify-center"></div>
+          <div>
+            <h3 class="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">Add Solution (PDF / Image)</h3>
+            <p id="solution-target-paper-label" class="text-xs text-slate-500 dark:text-slate-400 truncate max-w-xs sm:max-w-sm"></p>
+          </div>
+        </div>
+        <button id="close-add-sol-btn" type="button" onclick="closeAddSolutionModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"></button>
+      </div>
+
+      <form id="add-solution-form" onsubmit="handleAddSolutionSubmit(event)" class="p-5 space-y-4 text-sm">
+        <input type="hidden" id="solution-paper-id" />
+
+        <div>
+          <label for="solution-author" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+            Your Name / Batch (Optional)
+          </label>
+          <input
+            id="solution-author"
+            type="text"
+            placeholder="e.g., Bikash (M.Sc Physics)"
+            class="w-full rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          />
+        </div>
+
+        <div>
+          <label for="solution-file" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+            Upload Solution File (PDF or Image Only, up to 15 MB) <span class="text-red-500">*</span>
+          </label>
+          <input
+            id="solution-file"
+            type="file"
+            required
+            accept=".pdf,application/pdf,.png,.jpg,.jpeg,.webp,image/png,image/jpeg,image/webp"
+            onchange="handleFileSelection(event, 'solution')"
+            class="w-full text-xs text-slate-600 dark:text-slate-300 file:mr-2 file:py-1.5 file:px-2.5 file:rounded-lg file:border-0 file:text-xs file:font-semibold file:bg-emerald-600 file:text-white hover:file:bg-emerald-700 cursor-pointer"
+          />
+          <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">Accepted formats: PDF (.pdf) or Images (.png, .jpg, .jpeg, .webp)</p>
+          <p id="solution-file-preview" class="text-[11px] font-semibold text-emerald-600 dark:text-emerald-400 mt-1 truncate"></p>
+        </div>
+
+        <div>
+          <label for="solution-content" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">
+            Short Caption / Notes (Optional)
+          </label>
+          <textarea
+            id="solution-content"
+            rows="2"
+            placeholder="Optional note about this solution PDF or image (e.g., Complete solved answers for Q1-Q10)..."
+            class="w-full rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          ></textarea>
+        </div>
+
+        <label class="flex items-center gap-2 cursor-pointer select-none">
+          <input id="solution-marks-key" type="checkbox" checked class="w-4 h-4 rounded accent-emerald-600 cursor-pointer" />
+          <span class="text-xs font-semibold text-slate-700 dark:text-slate-200">Mark this paper as having an Answer Key / Solution</span>
+        </label>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeAddSolutionModal()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">
+            Cancel
+          </button>
+          <button id="save-solution-submit-btn" type="submit" class="px-5 py-2 text-xs sm:text-sm font-bold rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm cursor-pointer">
+            Publish Solution
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4A: USER MANUAL MODAL                                           -->
+  <!-- ===================================================================== -->
+  <div id="user-manual-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-2xl w-full shadow-2xl overflow-hidden my-auto max-h-[90vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="manual-header-icon" class="w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center"></div>
+          <div>
+            <h3 class="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">Student User Manual</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Simple guide for all streams &amp; classes</p>
+          </div>
+        </div>
+        <button id="close-manual-btn" type="button" onclick="closeManualModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"></button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-4">
+          <h4 class="font-bold text-slate-900 dark:text-white mb-1">1. Supported Streams &amp; Classes</h4>
+          <p>PYQHub is built for everyone across <strong>12th Science</strong>, <strong>12th Commerce</strong>, <strong>B.A</strong>, <strong>B.Com</strong>, <strong>B.Sc</strong>, <strong>M.Sc Physics</strong>, <strong>M.Sc Life Science</strong>, and <strong>M.Com</strong>.</p>
+        </div>
+
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-4">
+          <h4 class="font-bold text-slate-900 dark:text-white mb-1">2. Finding Previous Year Question Papers</h4>
+          <p>Type a subject, paper title, year, or semester in the top search bar (press <kbd class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 font-mono text-[11px]">/</kbd> to jump straight to search), or click a stream pill and use the Department, Year, Semester, and Answer Key filters.</p>
+        </div>
+
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-4">
+          <h4 class="font-bold text-slate-900 dark:text-white mb-1">3. Adding a New PYQ Paper</h4>
+          <p>Sign in with your email &amp; password, click <strong>Add a PYQ</strong> at the top right, and fill in: <strong>1. Year*</strong>, <strong>2. Sem*</strong>, <strong>3. Department*</strong>, <strong>4. Paper Name*</strong>, and <strong>5. Answer Key included</strong>. Department is required for MDC and SEC; for AEC and VAC it is optional. B.A and B.Sc departments are chosen from a dropdown. Attach a PDF or image so classmates across all devices can open and download it.</p>
+        </div>
+
+        <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-4">
+          <h4 class="font-bold text-slate-900 dark:text-white mb-1">4. Viewing, Downloading, Solutions &amp; Deleting</h4>
+          <p>Anyone can open or download papers and solutions. Logged-in students can click <strong>Add Solution</strong> to upload PDF or image answer keys, and can delete their own uploaded papers or solutions anytime.</p>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex justify-end">
+        <button type="button" onclick="closeManualModal()" class="px-5 py-2 text-xs sm:text-sm font-bold rounded-xl accent-bg text-white cursor-pointer">
+          Got It
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4B: STUDENT FEEDBACK MODAL                                      -->
+  <!-- ===================================================================== -->
+  <div id="feedback-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-lg w-full shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="feedback-header-icon" class="w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center"></div>
+          <div>
+            <h3 class="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">Send Feedback</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Share suggestions, missing papers, or improvements</p>
+          </div>
+        </div>
+        <button id="close-feedback-btn" type="button" onclick="closeFeedbackModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"></button>
+      </div>
+
+      <form id="feedback-form" onsubmit="handleFeedbackSubmit(event)" class="p-5 space-y-4 text-sm">
+        <div>
+          <label for="feedback-student-info" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+            Your Name &amp; Stream (Optional)
+          </label>
+          <input
+            id="feedback-student-info"
+            type="text"
+            placeholder="e.g., Ritu (B.A Sem 3)"
+            class="w-full rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          />
+        </div>
+
+        <div>
+          <label for="feedback-message-input" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+            Feedback / Suggestion <span class="text-red-500">*</span>
+          </label>
+          <textarea
+            id="feedback-message-input"
+            rows="4"
+            required
+            placeholder="Tell us what you think or which PYQ papers or solutions would help..."
+            class="w-full rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          ></textarea>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeFeedbackModal()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2 text-xs sm:text-sm font-bold rounded-xl accent-bg text-white shadow-sm cursor-pointer">
+            Submit Feedback
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 4C: STUDENT LOGIN & REGISTRATION MODAL (SUPABASE AUTH)          -->
+  <!-- ===================================================================== -->
+  <div id="auth-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="auth-modal-icon" class="w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center"></div>
+          <div>
+            <h3 class="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">Student Account</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Sign in to upload PYQs, add solutions &amp; manage your uploads</p>
+          </div>
+        </div>
+        <button id="close-auth-modal-btn" type="button" onclick="closeAuthModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"></button>
+      </div>
+
+      <!-- Auth Tabs -->
+      <div class="px-5 pt-3 border-b border-slate-200 dark:border-slate-800 flex gap-2 bg-white dark:bg-slate-900">
+        <button id="authtab-login" type="button" onclick="switchAuthTab('login')" class="px-4 py-2 text-xs font-bold rounded-t-xl border-b-2 cursor-pointer">
+          Login
+        </button>
+        <button id="authtab-register" type="button" onclick="switchAuthTab('register')" class="px-4 py-2 text-xs font-bold rounded-t-xl border-b-2 cursor-pointer">
+          Register
+        </button>
+      </div>
+
+      <form id="auth-form" onsubmit="handleAuthSubmit(event)" class="p-5 space-y-4 text-sm">
+        <div id="auth-status-banner" class="hidden rounded-xl px-3.5 py-2.5 text-xs font-medium"></div>
+
+        <div>
+          <label for="auth-email-input" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+            Email Address <span class="text-red-500">*</span>
+          </label>
+          <input
+            id="auth-email-input"
+            type="email"
+            required
+            placeholder="student@example.com"
+            class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          />
+        </div>
+
+        <div>
+          <label for="auth-password-input" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+            Password <span class="text-red-500">*</span>
+          </label>
+          <input
+            id="auth-password-input"
+            type="password"
+            minlength="6"
+            required
+            placeholder="Minimum 6 characters"
+            class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          />
+        </div>
+
+        <div id="auth-confirm-password-group" class="hidden">
+          <label for="auth-confirm-password-input" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+            Confirm Password <span class="text-red-500">*</span>
+          </label>
+          <input
+            id="auth-confirm-password-input"
+            type="password"
+            minlength="6"
+            placeholder="Re-enter password"
+            class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          />
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeAuthModal()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">
+            Cancel
+          </button>
+          <button id="auth-submit-btn" type="submit" class="px-5 py-2 text-xs sm:text-sm font-bold rounded-xl accent-bg text-white shadow-sm cursor-pointer">
+            Sign In
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 5: ADMIN LOGIN MODAL                                            -->
+  <!-- ===================================================================== -->
+  <div id="admin-login-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-md w-full shadow-2xl overflow-hidden my-auto">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between">
+        <div class="flex items-center gap-2.5">
+          <div id="admin-login-icon" class="w-9 h-9 rounded-xl accent-bg text-white flex items-center justify-center"></div>
+          <div>
+            <h3 class="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">Admin Access</h3>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Restricted to portal administrators</p>
+          </div>
+        </div>
+        <button id="close-admin-login-btn" type="button" onclick="closeAdminLoginModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"></button>
+      </div>
+
+      <form id="admin-login-form" onsubmit="handleAdminLoginSubmit(event)" class="p-5 space-y-4 text-sm">
+        <div>
+          <label for="admin-passcode-input" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">
+            Admin Passcode
+          </label>
+          <input
+            id="admin-passcode-input"
+            type="password"
+            required
+            placeholder="Enter admin passcode"
+            class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white focus:outline-none focus:ring-2 focus:ring-blue-500/40"
+          />
+          <p id="admin-login-error" class="hidden text-xs text-red-500 mt-1.5 font-medium"></p>
+        </div>
+
+        <div class="pt-2 flex items-center justify-end gap-2 border-t border-slate-200 dark:border-slate-800">
+          <button type="button" onclick="closeAdminLoginModal()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">
+            Cancel
+          </button>
+          <button type="submit" class="px-5 py-2 text-xs sm:text-sm font-bold rounded-xl accent-bg text-white shadow-sm cursor-pointer">
+            Unlock Admin
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- ===================================================================== -->
+  <!-- MODAL 6: ADMIN DASHBOARD (Branding, Shared Backend, Feedback, Backup) -->
+  <!-- ===================================================================== -->
+  <div id="admin-dashboard-modal" class="fixed inset-0 z-50 hidden items-center justify-center modal-backdrop p-3 sm:p-5 overflow-y-auto">
+    <div class="bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 rounded-2xl max-w-3xl w-full shadow-2xl overflow-hidden my-auto max-h-[92vh] flex flex-col">
+      <div class="px-5 py-4 border-b border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex items-center justify-between gap-3">
+        <div>
+          <h3 class="font-display font-bold text-base sm:text-lg text-slate-900 dark:text-white">Admin Control Center</h3>
+          <p class="text-xs text-slate-500 dark:text-slate-400">Customize portal, connect shared cloud backend, review feedback &amp; manage data</p>
+        </div>
+        <button id="close-admin-dash-btn" type="button" onclick="closeAdminDashboardModal()" class="p-1.5 rounded-xl text-slate-400 hover:text-slate-700 dark:hover:text-white cursor-pointer"></button>
+      </div>
+
+      <!-- Admin Sub-Tabs -->
+      <div class="px-5 pt-3 border-b border-slate-200 dark:border-slate-800 flex flex-wrap gap-2 bg-white dark:bg-slate-900">
+        <button id="admintab-customize" type="button" onclick="switchAdminTab('customize')" class="px-3.5 py-2 text-xs font-bold rounded-t-xl border-b-2 cursor-pointer">
+          Branding &amp; Theme
+        </button>
+        <button id="admintab-backend" type="button" onclick="switchAdminTab('backend')" class="px-3.5 py-2 text-xs font-bold rounded-t-xl border-b-2 cursor-pointer">
+          Shared Backend
+        </button>
+        <button id="admintab-feedback" type="button" onclick="switchAdminTab('feedback')" class="px-3.5 py-2 text-xs font-bold rounded-t-xl border-b-2 cursor-pointer">
+          Feedback (<span id="admin-feedback-count">0</span>)
+        </button>
+        <button id="admintab-data" type="button" onclick="switchAdminTab('data')" class="px-3.5 py-2 text-xs font-bold rounded-t-xl border-b-2 cursor-pointer">
+          Backup &amp; Reset
+        </button>
+      </div>
+
+      <div class="p-5 overflow-y-auto space-y-5 text-xs sm:text-sm flex-1">
+        <!-- Tab 1: Branding & Theme -->
+        <div id="admin-panel-customize" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="admin-brand-title" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Portal Title</label>
+              <input id="admin-brand-title" type="text" class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            </div>
+            <div>
+              <label for="admin-college-tag" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">College / Institution Tag</label>
+              <input id="admin-college-tag" type="text" class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div>
+              <label for="admin-accent-color" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Accent Color</label>
+              <div class="flex items-center gap-2">
+                <input id="admin-accent-color" type="color" class="w-11 h-9 rounded-lg border border-slate-200 dark:border-slate-700 bg-transparent cursor-pointer" />
+                <div class="flex flex-wrap gap-1.5">
+                  <button type="button" onclick="setAccentPreset('#2563eb')" class="w-6 h-6 rounded-full bg-blue-600 border border-white/30 cursor-pointer" title="Blue"></button>
+                  <button type="button" onclick="setAccentPreset('#059669')" class="w-6 h-6 rounded-full bg-emerald-600 border border-white/30 cursor-pointer" title="Emerald"></button>
+                  <button type="button" onclick="setAccentPreset('#7c3aed')" class="w-6 h-6 rounded-full bg-violet-600 border border-white/30 cursor-pointer" title="Violet"></button>
+                  <button type="button" onclick="setAccentPreset('#d97706')" class="w-6 h-6 rounded-full bg-amber-600 border border-white/30 cursor-pointer" title="Amber"></button>
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <label for="admin-default-theme" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Default Theme</label>
+              <select id="admin-default-theme" class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+                <option value="dark">Dark Mode</option>
+                <option value="light">Light Mode</option>
+              </select>
+            </div>
+          </div>
+
+          <div>
+            <label for="admin-new-passcode" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Change Admin Passcode (Optional)</label>
+            <input id="admin-new-passcode" type="text" placeholder="Leave blank to keep current passcode" class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+          </div>
+
+          <div class="pt-2 flex justify-end">
+            <button type="button" onclick="saveAdminCustomization()" class="px-5 py-2 rounded-xl accent-bg text-white font-bold shadow-sm cursor-pointer">
+              Save Branding &amp; Theme
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 2: Shared Backend (Supabase / Firebase Realtime Database) -->
+        <div id="admin-panel-backend" class="hidden space-y-4">
+          <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3.5 text-xs text-slate-600 dark:text-slate-300 space-y-2">
+            <p>
+              Connected to <strong>Supabase</strong> by default for cross-device PostgreSQL sync (<code class="font-mono">pyq_papers</code>), Storage (<code class="font-mono">pyqhub-files</code> bucket), and Email/Password Authentication.
+            </p>
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <span class="font-semibold text-slate-800 dark:text-slate-100">First-time Supabase Setup SQL:</span>
+              <button type="button" onclick="copySupabaseSetupSql()" class="px-3 py-1.5 rounded-lg accent-bg text-white text-xs font-bold cursor-pointer">
+                Copy SQL Setup
+              </button>
+            </div>
+            <pre id="supabase-setup-sql-box" class="text-[11px] font-mono bg-slate-900 text-slate-100 p-3 rounded-xl overflow-x-auto max-h-40 select-all">-- Run this in Supabase SQL Editor to create table, storage bucket & policies
+create table if not exists public.pyq_papers (
+  id text primary key,
+  year integer,
+  sem text,
+  subject text,
+  stream text,
+  department text,
+  paper_name text,
+  answer_key_included boolean default false,
+  notes text,
+  contributor text,
+  user_id uuid references auth.users(id),
+  user_email text,
+  file_url text,
+  file_name text,
+  file_type text,
+  solutions jsonb default '[]'::jsonb,
+  payload jsonb,
+  created_at timestamptz default now()
+);
+
+alter table public.pyq_papers enable row level security;
+
+drop policy if exists "Public read pyq_papers" on public.pyq_papers;
+create policy "Public read pyq_papers" on public.pyq_papers for select using (true);
+
+drop policy if exists "Authenticated insert pyq_papers" on public.pyq_papers;
+create policy "Authenticated insert pyq_papers" on public.pyq_papers for insert to authenticated with check (auth.uid() = user_id);
+
+drop policy if exists "Authenticated update pyq_papers" on public.pyq_papers;
+create policy "Authenticated update pyq_papers" on public.pyq_papers for update to authenticated using (true);
+
+drop policy if exists "Uploader delete pyq_papers" on public.pyq_papers;
+create policy "Uploader delete pyq_papers" on public.pyq_papers for delete to authenticated using (auth.uid() = user_id);
+
+insert into storage.buckets (id, name, public) values ('pyqhub-files', 'pyqhub-files', true)
+on conflict (id) do update set public = true;
+
+drop policy if exists "Public read pyqhub-files" on storage.objects;
+create policy "Public read pyqhub-files" on storage.objects
+for select to anon, authenticated
+using (bucket_id = 'pyqhub-files');
+
+drop policy if exists "Authenticated upload pyqhub-files" on storage.objects;
+create policy "Authenticated upload pyqhub-files" on storage.objects
+for insert to authenticated
+with check (
+  bucket_id = 'pyqhub-files'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);
+
+drop policy if exists "Authenticated delete pyqhub-files" on storage.objects;
+create policy "Authenticated delete pyqhub-files" on storage.objects
+for delete to authenticated
+using (
+  bucket_id = 'pyqhub-files'
+  and (storage.foldername(name))[1] = auth.uid()::text
+);</pre>
+          </div>
+
+          <div>
+            <label for="backend-provider-select" class="block text-xs font-bold text-slate-700 dark:text-slate-200 mb-1">Shared Backend Mode</label>
+            <select id="backend-provider-select" onchange="toggleBackendFields()" class="w-full rounded-xl px-3 py-2 bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white">
+              <option value="supabase">Supabase (Database + Storage + Auth)</option>
+              <option value="firebase">Firebase Realtime Database REST API</option>
+              <option value="local">Local Browser + Same-Device Live Tab Sync Only</option>
+            </select>
+          </div>
+
+          <!-- Supabase Fields -->
+          <div id="supabase-config-fields" class="space-y-3 rounded-xl border border-slate-200 dark:border-slate-700 p-3.5">
+            <div class="font-bold text-xs text-slate-800 dark:text-slate-100">Supabase Configuration</div>
+            <div>
+              <label for="supabase-url" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Project URL</label>
+              <input id="supabase-url" type="url" placeholder="https://mpqrogpducqhgvoriknw.supabase.co" class="w-full rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            </div>
+            <div>
+              <label for="supabase-anon-key" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Publishable / Anon Key</label>
+              <input id="supabase-anon-key" type="password" placeholder="sb_publishable_..." class="w-full rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            </div>
+          </div>
+
+          <!-- Firebase Realtime DB Fields -->
+          <div id="firebase-config-fields" class="hidden space-y-3 rounded-xl border border-slate-200 dark:border-slate-700 p-3.5">
+            <div class="font-bold text-xs text-slate-800 dark:text-slate-100">Firebase Realtime Database Configuration</div>
+            <div>
+              <label for="firebase-db-url" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Database URL</label>
+              <input id="firebase-db-url" type="url" placeholder="https://your-project-default-rtdb.firebaseio.com" class="w-full rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            </div>
+            <div>
+              <label for="firebase-auth-secret" class="block text-xs font-semibold text-slate-600 dark:text-slate-300 mb-1">Database Secret / Auth Token (Optional)</label>
+              <input id="firebase-auth-secret" type="password" placeholder="Optional auth token" class="w-full rounded-xl px-3 py-2 text-xs bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 text-slate-900 dark:text-white" />
+            </div>
+          </div>
+
+          <div class="pt-2 flex flex-wrap items-center justify-between gap-2">
+            <button type="button" onclick="syncNowFromRemote(true)" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer">
+              Pull Latest from Cloud
+            </button>
+            <button type="button" onclick="saveBackendSettings()" class="px-5 py-2 rounded-xl accent-bg text-white font-bold shadow-sm cursor-pointer">
+              Save &amp; Sync Backend
+            </button>
+          </div>
+        </div>
+
+        <!-- Tab 3: Student Feedback -->
+        <div id="admin-panel-feedback" class="hidden space-y-3">
+          <div id="admin-feedback-list" class="space-y-2.5"></div>
+        </div>
+
+        <!-- Tab 4: Backup & Reset -->
+        <div id="admin-panel-data" class="hidden space-y-4">
+          <div class="rounded-xl border border-slate-200 dark:border-slate-700 p-4 space-y-2.5">
+            <h4 class="font-bold text-slate-900 dark:text-white">Export / Import JSON Archive</h4>
+            <p class="text-xs text-slate-500 dark:text-slate-400">Download a JSON backup of all uploaded papers, solutions, settings, and feedback, or import a backup file.</p>
+            <div class="flex flex-wrap gap-2 pt-1">
+              <button type="button" onclick="exportArchiveJson()" class="px-4 py-2 rounded-xl accent-bg text-white text-xs font-bold cursor-pointer">
+                Export JSON Backup
+              </button>
+              <label class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 text-xs font-semibold cursor-pointer">
+                <span>Import JSON</span>
+                <input type="file" accept=".json,application/json" onchange="importArchiveJson(event)" class="hidden" />
+              </label>
+            </div>
+          </div>
+
+          <div class="rounded-xl border border-red-300/70 dark:border-red-800/70 bg-red-50/50 dark:bg-red-950/25 p-4 space-y-2.5">
+            <h4 class="font-bold text-red-700 dark:text-red-300">Reset Portal to Blank Slate</h4>
+            <p class="text-xs text-red-600/90 dark:text-red-300/80">Permanently removes all papers, solutions, and feedback items so the portal starts completely blank.</p>
+            <div id="reset-confirm-row" class="flex flex-wrap items-center gap-2 pt-1">
+              <button id="reset-first-btn" type="button" onclick="promptResetConfirmation()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
+                Reset All Data to Blank
+              </button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="px-5 py-3.5 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/60 flex justify-end">
+        <button type="button" onclick="closeAdminDashboardModal()" class="px-4 py-2 text-xs font-semibold rounded-xl border border-slate-200 dark:border-slate-700 text-slate-700 dark:text-slate-200 cursor-pointer">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-4 right-4 z-[60] flex flex-col gap-2 max-w-sm w-full pointer-events-none px-3 sm:px-0"></div>
+
+  <!-- ===================================================================== -->
+  <!-- APPLICATION LOGIC                                                     -->
+  <!-- ===================================================================== -->
+  <script>
+    // -----------------------------------------------------------------------
+    // 1. CONSTANTS & STORAGE KEYS
+    // -----------------------------------------------------------------------
+    const PAPERS_STORAGE_KEY = 'pyqhub_papers_v2';
+    const SETTINGS_STORAGE_KEY = 'pyqhub_settings_v2';
+    const BACKEND_STORAGE_KEY = 'pyqhub_backend_v2';
+    const FEEDBACK_STORAGE_KEY = 'pyqhub_feedback_v2';
+    const CHANNEL_NAME = 'pyqhub_live_sync_channel';
+
+    const DEFAULT_SUPABASE_URL = 'https://mpqrogpducqhgvoriknw.supabase.co';
+    const DEFAULT_SUPABASE_KEY = 'sb_publishable_tZsmSfl-qVHivOwCzjJVcA__SPfVy7H';
+    const STORAGE_BUCKET_NAME = 'pyqhub-files';
+
+    // Exact 8 streams required across the application
+    const STREAMS = [
+      '12th Science',
+      '12th Commerce',
+      'B.A',
+      'B.Com',
+      'B.Sc',
+      'M.Sc Physics',
+      'M.Sc Life Science',
+      'M.Com'
+    ];
+
+    const BA_DEPARTMENTS = [
+      'Assamese', 'Bengali', 'Economics', 'Education', 'English',
+      'Hindi', 'History', 'Nepali', 'Philosophy', 'Political Science'
+    ];
+
+    const BSC_DEPARTMENTS = [
+      'Botany', 'Chemistry', 'Computer Science', 'Electronics',
+      'Mathematics', 'Physics', 'Zoology'
+    ];
+
+    const DEFAULT_SETTINGS = {
+      brandTitle: 'PYQHub',
+      collegeTag: 'Digboi College',
+      accentColor: '#2563eb',
+      defaultTheme: 'dark',
+      adminPasscode: 'admin123'
+    };
+
+    const DEFAULT_BACKEND = {
+      provider: 'supabase',
+      supabaseUrl: DEFAULT_SUPABASE_URL,
+      supabaseAnonKey: DEFAULT_SUPABASE_KEY,
+      firebaseDbUrl: '',
+      firebaseAuthSecret: ''
+    };
+
+    function normalizeSupabaseUrl(rawUrl) {
+      const cleaned = (rawUrl || DEFAULT_SUPABASE_URL).trim();
+      return cleaned.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+    }
+
+    // -----------------------------------------------------------------------
+    // 2. INLINE SVG ICON HELPER (Zero external icon dependencies)
+    // -----------------------------------------------------------------------
+    function icon(name, className = 'w-4 h-4') {
+      const paths = {
+        book: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 6.253v13m0-13C10.832 5.477 9.246 5 7.5 5S4.168 5.477 3 6.253v13C4.168 18.477 5.754 18 7.5 18s3.332.477 4.5 1.253m0-13C13.168 5.477 14.754 5 16.5 5c1.747 0 3.332.477 4.5 1.253v13C19.832 18.477 18.247 18 16.5 18c-1.746 0-3.332.477-4.5 1.253" />',
+        search: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M21 21l-4.35-4.35m0 0A7.5 7.5 0 104.5 4.5a7.5 7.5 0 0012.15 12.15z" />',
+        plus: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M12 4v16m8-8H4" />',
+        help: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8.228 9c.549-1.165 2.03-2 3.772-2 2.21 0 4 1.343 4 3 0 1.4-1.278 2.575-3.006 2.907-.542.104-.994.54-.994 1.093m0 3h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />',
+        sun: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m8.66-13.66l-.71.71M4.05 19.95l-.71.71M21 12h-1M4 12H3m16.66 7.66l-.71-.71M4.05 4.05l-.71-.71M16 12a4 4 0 11-8 0 4 4 0 018 0z" />',
+        moon: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z" />',
+        lock: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 15v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2zm10-10V7a4 4 0 00-8 0v4h8z" />',
+        unlock: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 11V7a4 4 0 118 0m-4 8v2m-6 4h12a2 2 0 002-2v-6a2 2 0 00-2-2H6a2 2 0 00-2 2v6a2 2 0 002 2z" />',
+        x: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M6 18L18 6M6 6l12 12" />',
+        checkCircle: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z" />',
+        fileText: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 12h6m-6 4h6m2 5H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z" />',
+        eye: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 12a3 3 0 11-6 0 3 3 0 016 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M2.458 12C3.732 7.943 7.523 5 12 5c4.478 0 8.268 2.943 9.542 7-1.274 4.057-5.064 7-9.542 7-4.477 0-8.268-2.943-9.542-7z" />',
+        download: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4" />',
+        trash: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />',
+        external: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M10 6H6a2 2 0 00-2 2v10a2 2 0 002 2h10a2 2 0 002-2v-4M14 4h6m0 0v6m0-6L10 14" />',
+        message: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z" />',
+        user: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z" />',
+        logout: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 16l4-4m0 0l-4-4m4 4H7m6 4v1a3 3 0 01-3 3H6a3 3 0 01-3-3V7a3 3 0 013-3h4a3 3 0 013 3v1" />',
+        refresh: '<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />'
+      };
+      return `<svg class="${className}" fill="none" viewBox="0 0 24 24" stroke="currentColor" aria-hidden="true">${paths[name] || paths.book}</svg>`;
+    }
+
+    // -----------------------------------------------------------------------
+    // 3. STATE, SUPABASE CLIENT & PERSISTENCE
+    // -----------------------------------------------------------------------
+    function safeJsonParse(raw, fallback) {
+      if (!raw) return fallback;
+      try {
+        return JSON.parse(raw);
+      } catch (err) {
+        return fallback;
+      }
+    }
+
+    let settings = { ...DEFAULT_SETTINGS, ...safeJsonParse(localStorage.getItem(SETTINGS_STORAGE_KEY), {}) };
+    let backendConfig = { ...DEFAULT_BACKEND, ...safeJsonParse(localStorage.getItem(BACKEND_STORAGE_KEY), {}) };
+    backendConfig.supabaseUrl = normalizeSupabaseUrl(backendConfig.supabaseUrl || DEFAULT_SUPABASE_URL);
+    if (!backendConfig.supabaseAnonKey) backendConfig.supabaseAnonKey = DEFAULT_SUPABASE_KEY;
+
+    let papers = safeJsonParse(localStorage.getItem(PAPERS_STORAGE_KEY), []);
+    if (!Array.isArray(papers)) papers = [];
+
+    let feedbackItems = safeJsonParse(localStorage.getItem(FEEDBACK_STORAGE_KEY), []);
+    if (!Array.isArray(feedbackItems)) feedbackItems = [];
+
+    let activeStreamFilter = '';
+    let activeViewingPaperId = null;
+    let isAdminUnlocked = false;
+    let currentAdminTab = 'customize';
+
+    // Auth state
+    let currentUser = null;
+    let authModalMode = 'login';
+    let postAuthAction = null;
+
+    // Temporary File objects for Supabase Storage uploads
+    let pendingPyqFile = null;
+    let pendingSolutionFile = null;
+
+    // Supabase client & realtime subscription handles
+    let supabaseClient = null;
+    let realtimeChannel = null;
+
+    function initSupabaseClient() {
+      const url = normalizeSupabaseUrl(backendConfig.supabaseUrl);
+      const key = (backendConfig.supabaseAnonKey || '').trim();
+      if (!window.supabase || !url || !key) {
+        supabaseClient = null;
+        return null;
+      }
+      supabaseClient = window.supabase.createClient(url, key, {
+        auth: {
+          persistSession: true,
+          autoRefreshToken: true,
+          detectSessionInUrl: true
+        }
+      });
+
+      supabaseClient.auth.onAuthStateChange((_event, session) => {
+        currentUser = session && session.user ? session.user : null;
+        updateAuthUi();
+        renderPapersGrid();
+        if (activeViewingPaperId) {
+          const refreshed = papers.find((p) => p.id === activeViewingPaperId);
+          if (refreshed) renderPaperViewerContent(refreshed);
+        }
+      });
+
+      setupRealtimeSubscription();
+      return supabaseClient;
+    }
+
+    function setupRealtimeSubscription() {
+      if (!supabaseClient) return;
+      if (realtimeChannel) {
+        try {
+          supabaseClient.removeChannel(realtimeChannel);
+        } catch (e) {}
+        realtimeChannel = null;
+      }
+      if (backendConfig.provider !== 'supabase') return;
+
+      realtimeChannel = supabaseClient
+        .channel('public:pyq_papers')
+        .on('postgres_changes', { event: '*', schema: 'public', table: 'pyq_papers' }, () => {
+          syncNowFromRemote(false);
+        })
+        .subscribe();
+    }
+
+    // Cross-tab BroadcastChannel for instant updates across open tabs
+    let broadcastChannel = null;
+    try {
+      if ('BroadcastChannel' in window) {
+        broadcastChannel = new BroadcastChannel(CHANNEL_NAME);
+        broadcastChannel.onmessage = (event) => {
+          if (!event || !event.data) return;
+          if (event.data.type === 'state_updated') {
+            papers = safeJsonParse(localStorage.getItem(PAPERS_STORAGE_KEY), []);
+            feedbackItems = safeJsonParse(localStorage.getItem(FEEDBACK_STORAGE_KEY), []);
+            settings = { ...DEFAULT_SETTINGS, ...safeJsonParse(localStorage.getItem(SETTINGS_STORAGE_KEY), {}) };
+            applyThemeAndBranding();
+            populateFilterDropdowns();
+            renderAll();
+            if (activeViewingPaperId) {
+              const refreshed = papers.find((p) => p.id === activeViewingPaperId);
+              if (refreshed) renderPaperViewerContent(refreshed);
+            }
+          }
+        };
+      }
+    } catch (e) {
+      broadcastChannel = null;
+    }
+
+    function persistLocalState(notifyTabs = true) {
+      try {
+        localStorage.setItem(PAPERS_STORAGE_KEY, JSON.stringify(papers));
+        localStorage.setItem(FEEDBACK_STORAGE_KEY, JSON.stringify(feedbackItems));
+        localStorage.setItem(SETTINGS_STORAGE_KEY, JSON.stringify(settings));
+        localStorage.setItem(BACKEND_STORAGE_KEY, JSON.stringify(backendConfig));
+      } catch (e) {
+        showToast('Local cache warning: ' + e.message, 'info');
+      }
+      if (notifyTabs && broadcastChannel) {
+        try {
+          broadcastChannel.postMessage({ type: 'state_updated', timestamp: Date.now() });
+        } catch (e) {}
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 4. SHARED BACKEND INTEGRATION (SUPABASE DB + STORAGE & FIREBASE)
+    // -----------------------------------------------------------------------
+    function updateSyncStatusBadge(modeText, isError = false) {
+      const dot = document.getElementById('sync-status-dot');
+      const label = document.getElementById('sync-status-label');
+      if (dot) {
+        dot.className = 'inline-block w-2 h-2 rounded-full ' + (isError ? 'bg-red-500' : 'bg-emerald-500');
+      }
+      if (label) {
+        label.textContent = modeText;
+      }
+    }
+
+    function hasSupabaseConfigured() {
+      return backendConfig.provider === 'supabase' && normalizeSupabaseUrl(backendConfig.supabaseUrl) && (backendConfig.supabaseAnonKey || '').trim();
+    }
+
+    function hasFirebaseConfigured() {
+      return backendConfig.provider === 'firebase' && (backendConfig.firebaseDbUrl || '').trim();
+    }
+
+    function normalizeRemotePaperRow(row) {
+      if (!row || typeof row !== 'object') return null;
+      const p = row.payload && typeof row.payload === 'object' ? { ...row.payload } : {};
+      const merged = {
+        id: row.id || p.id,
+        year: row.year !== undefined && row.year !== null ? Number(row.year) : Number(p.year || new Date().getFullYear()),
+        sem: row.sem || p.sem || '',
+        subject: row.subject || p.subject || '',
+        stream: row.stream || p.stream || '',
+        department: row.department || p.department || '',
+        paperName: row.paper_name || row.paperName || p.paperName || p.paper_name || 'Untitled Paper',
+        answerKeyIncluded: row.answer_key_included !== undefined && row.answer_key_included !== null
+          ? Boolean(row.answer_key_included)
+          : Boolean(p.answerKeyIncluded || p.answer_key_included),
+        notes: row.notes !== undefined && row.notes !== null ? row.notes : (p.notes || ''),
+        contributor: row.contributor || p.contributor || row.user_email || p.user_email || 'Student Contributor',
+        user_id: row.user_id || p.user_id || null,
+        user_email: row.user_email || p.user_email || null,
+        file_url: row.file_url || p.file_url || (p.attachment && p.attachment.url) || null,
+        file_name: row.file_name || p.file_name || (p.attachment && p.attachment.name) || null,
+        file_type: row.file_type || p.file_type || (p.attachment && p.attachment.type) || null,
+        attachment: p.attachment || null,
+        solutions: Array.isArray(row.solutions) ? row.solutions : (Array.isArray(p.solutions) ? p.solutions : []),
+        createdAt: row.created_at || row.createdAt || p.createdAt || p.created_at || new Date().toISOString()
+      };
+      if (merged.file_url && !merged.attachment) {
+        merged.attachment = {
+          name: merged.file_name || 'Attached Paper',
+          type: merged.file_type || 'application/pdf',
+          url: merged.file_url
+        };
+      }
+      return merged;
+    }
+
+    function buildSupabaseRowFromPaper(paper) {
+      const fileUrl = paper.file_url || (paper.attachment && paper.attachment.url) || null;
+      const fileName = paper.file_name || (paper.attachment && paper.attachment.name) || null;
+      const fileType = paper.file_type || (paper.attachment && paper.attachment.type) || null;
+      const cleanPaper = {
+        ...paper,
+        file_url: fileUrl,
+        file_name: fileName,
+        file_type: fileType
+      };
+      return {
+        id: cleanPaper.id,
+        year: Number(cleanPaper.year),
+        sem: cleanPaper.sem,
+        subject: cleanPaper.subject || '',
+        stream: cleanPaper.stream || '',
+        department: cleanPaper.department || '',
+        paper_name: cleanPaper.paperName,
+        answer_key_included: Boolean(cleanPaper.answerKeyIncluded),
+        notes: cleanPaper.notes || '',
+        contributor: cleanPaper.contributor || '',
+        user_id: cleanPaper.user_id || null,
+        user_email: cleanPaper.user_email || null,
+        file_url: fileUrl,
+        file_name: fileName,
+        file_type: fileType,
+        solutions: Array.isArray(cleanPaper.solutions) ? cleanPaper.solutions : [],
+        payload: cleanPaper,
+        created_at: cleanPaper.createdAt || new Date().toISOString()
+      };
+    }
+
+    async function uploadFileToSupabaseStorage(file, folder = 'papers') {
+      if (!file) return null;
+      if (!supabaseClient) {
+        throw new Error('Supabase client is not initialized.');
+      }
+      if (!currentUser || !currentUser.id) {
+        throw new Error('Please sign in before uploading a file.');
+      }
+
+      const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, '_');
+      const uniqueId = (window.crypto && typeof window.crypto.randomUUID === 'function')
+        ? window.crypto.randomUUID()
+        : `${Date.now()}_${Math.random().toString(36).slice(2, 10)}`;
+      const safeFolder = folder === 'solutions' ? 'solutions' : 'papers';
+      const storagePath = `${currentUser.id}/${safeFolder}/${uniqueId}_${safeName}`;
+
+      const { error: uploadError } = await supabaseClient.storage
+        .from(STORAGE_BUCKET_NAME)
+        .upload(storagePath, file, {
+          cacheControl: '3600',
+          upsert: false,
+          contentType: file.type || 'application/octet-stream'
+        });
+
+      if (uploadError) {
+        throw new Error(
+          `Storage upload failed (${uploadError.message}). Check that you are signed in and that the "${STORAGE_BUCKET_NAME}" Storage policies allow this user's folder.`
+        );
+      }
+
+      const { data: publicUrlData } = supabaseClient.storage
+        .from(STORAGE_BUCKET_NAME)
+        .getPublicUrl(storagePath);
+
+      const publicUrl = publicUrlData && publicUrlData.publicUrl ? publicUrlData.publicUrl : '';
+      if (!publicUrl) {
+        throw new Error('File uploaded, but Supabase did not return a public URL. Check that the bucket is public.');
+      }
+
+      return {
+        name: file.name,
+        type: file.type || 'application/octet-stream',
+        size: file.size,
+        url: publicUrl,
+        storagePath
+      };
+    }
+
+    async function pullPapersFromRemote() {
+      if (hasSupabaseConfigured()) {
+        if (!supabaseClient) initSupabaseClient();
+        const { data, error } = await supabaseClient
+          .from('pyq_papers')
+          .select('*')
+          .order('created_at', { ascending: false });
+
+        if (error) {
+          throw new Error(error.message);
+        }
+        return (data || []).map(normalizeRemotePaperRow).filter(Boolean);
+      }
+
+      if (hasFirebaseConfigured()) {
+        const base = backendConfig.firebaseDbUrl.trim().replace(/\/+$/, '');
+        const authParam = backendConfig.firebaseAuthSecret.trim()
+          ? `?auth=${encodeURIComponent(backendConfig.firebaseAuthSecret.trim())}`
+          : '';
+        const res = await fetch(`${base}/pyqhub/papers.json${authParam}`);
+        if (!res.ok) throw new Error(`Firebase fetch failed (${res.status})`);
+        const data = await res.json();
+        if (!data || typeof data !== 'object') return [];
+        return Object.values(data).map(normalizeRemotePaperRow).filter(Boolean);
+      }
+
+      return null;
+    }
+
+    async function pushPaperToRemote(paper) {
+      if (hasSupabaseConfigured()) {
+        if (!supabaseClient) initSupabaseClient();
+        const row = buildSupabaseRowFromPaper(paper);
+        const { error } = await supabaseClient
+          .from('pyq_papers')
+          .upsert(row, { onConflict: 'id' });
+
+        if (error) {
+          const { error: fallbackError } = await supabaseClient
+            .from('pyq_papers')
+            .upsert({ id: paper.id, payload: row.payload }, { onConflict: 'id' });
+          if (fallbackError) {
+            throw new Error(error.message);
+          }
+        }
+      } else if (hasFirebaseConfigured()) {
+        const base = backendConfig.firebaseDbUrl.trim().replace(/\/+$/, '');
+        const authParam = backendConfig.firebaseAuthSecret.trim()
+          ? `?auth=${encodeURIComponent(backendConfig.firebaseAuthSecret.trim())}`
+          : '';
+        const res = await fetch(`${base}/pyqhub/papers/${encodeURIComponent(paper.id)}.json${authParam}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(paper)
+        });
+        if (!res.ok) throw new Error(`Firebase save failed (${res.status})`);
+      }
+    }
+
+    async function updatePaperSolutionsInRemote(paper) {
+      if (hasSupabaseConfigured()) {
+        if (!supabaseClient) initSupabaseClient();
+        const row = buildSupabaseRowFromPaper(paper);
+        const { data, error } = await supabaseClient
+          .from('pyq_papers')
+          .update({
+            solutions: row.solutions,
+            answer_key_included: row.answer_key_included,
+            payload: row.payload
+          })
+          .eq('id', paper.id)
+          .select('id');
+
+        if (error) {
+          throw new Error(error.message);
+        }
+        if (!data || data.length === 0) {
+          await pushPaperToRemote(paper);
+        }
+      } else {
+        await pushPaperToRemote(paper);
+      }
+    }
+
+    async function deletePaperFromRemote(paper) {
+      if (hasSupabaseConfigured()) {
+        if (!supabaseClient) initSupabaseClient();
+        const { data, error } = await supabaseClient
+          .from('pyq_papers')
+          .delete()
+          .eq('id', paper.id)
+          .select('id');
+
+        if (error) {
+          throw new Error(error.message);
+        }
+        if (!data || data.length === 0) {
+          throw new Error('Delete was blocked by database permissions or the paper was already removed.');
+        }
+
+        const pathsToRemove = [];
+        if (paper.attachment && paper.attachment.storagePath) {
+          pathsToRemove.push(paper.attachment.storagePath);
+        }
+        if (Array.isArray(paper.solutions)) {
+          paper.solutions.forEach((s) => {
+            if (s && s.storagePath) {
+              pathsToRemove.push(s.storagePath);
+            } else if (s && s.attachment && s.attachment.storagePath) {
+              pathsToRemove.push(s.attachment.storagePath);
+            }
+          });
+        }
+        if (pathsToRemove.length > 0) {
+          try {
+            await supabaseClient.storage.from(STORAGE_BUCKET_NAME).remove(pathsToRemove);
+          } catch (e) {}
+        }
+      } else if (hasFirebaseConfigured()) {
+        const base = backendConfig.firebaseDbUrl.trim().replace(/\/+$/, '');
+        const authParam = backendConfig.firebaseAuthSecret.trim()
+          ? `?auth=${encodeURIComponent(backendConfig.firebaseAuthSecret.trim())}`
+          : '';
+        const res = await fetch(`${base}/pyqhub/papers/${encodeURIComponent(paper.id)}.json${authParam}`, {
+          method: 'DELETE'
+        });
+        if (!res.ok) throw new Error(`Firebase delete failed (${res.status})`);
+      }
+    }
+
+    async function pushFeedbackToRemote(item) {
+      if (hasFirebaseConfigured()) {
+        const base = backendConfig.firebaseDbUrl.trim().replace(/\/+$/, '');
+        const authParam = backendConfig.firebaseAuthSecret.trim()
+          ? `?auth=${encodeURIComponent(backendConfig.firebaseAuthSecret.trim())}`
+          : '';
+        await fetch(`${base}/pyqhub/feedback/${encodeURIComponent(item.id)}.json${authParam}`, {
+          method: 'PUT',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(item)
+        });
+      }
+    }
+
+    async function syncNowFromRemote(notifyUser = true) {
+      if (backendConfig.provider === 'local') {
+        updateSyncStatusBadge('Local & Live Tab Sync');
+        if (notifyUser) showToast('Using local storage & live cross-tab sync.', 'info');
+        return;
+      }
+
+      try {
+        updateSyncStatusBadge('Syncing with cloud...');
+        const remotePapers = await pullPapersFromRemote();
+        if (Array.isArray(remotePapers)) {
+          papers = remotePapers;
+          persistLocalState(true);
+          populateFilterDropdowns();
+          renderAll();
+          if (activeViewingPaperId) {
+            const refreshed = papers.find((p) => p.id === activeViewingPaperId);
+            if (refreshed) renderPaperViewerContent(refreshed);
+          }
+        }
+        const providerLabel = backendConfig.provider === 'supabase' ? 'Supabase Live Sync' : 'Firebase Connected';
+        updateSyncStatusBadge(providerLabel);
+        if (notifyUser) {
+          showToast(`Synced ${papers.length} papers from ${backendConfig.provider === 'supabase' ? 'Supabase' : 'Firebase'}.`, 'success');
+        }
+      } catch (err) {
+        updateSyncStatusBadge('Supabase setup needed (see Admin)', true);
+        if (notifyUser) {
+          showToast('Cloud sync notice: ' + err.message, 'error');
+        }
+      }
+    }
+
+    function extractStoragePathFromUrl(url) {
+      if (!url || typeof url !== 'string') return '';
+      const marker = `/object/public/${STORAGE_BUCKET_NAME}/`;
+      const idx = url.indexOf(marker);
+      if (idx === -1) return '';
+      return decodeURIComponent(url.slice(idx + marker.length).split('?')[0]);
+    }
+
+    async function triggerFileDownload(url, filename, storagePath = '') {
+      if (!url && !storagePath) {
+        showToast('No downloadable file is attached.', 'error');
+        return;
+      }
+      const resolvedName = filename || 'pyq-document.pdf';
+      try {
+        showToast('Downloading ' + resolvedName + '...', 'info');
+
+        if (url && url.startsWith('data:')) {
+          const link = document.createElement('a');
+          link.href = url;
+          link.download = resolvedName;
+          document.body.appendChild(link);
+          link.click();
+          link.remove();
+          return;
+        }
+
+        let blob = null;
+        const effectivePath = storagePath || extractStoragePathFromUrl(url);
+
+        if (effectivePath && supabaseClient && hasSupabaseConfigured()) {
+          try {
+            const { data, error } = await supabaseClient.storage
+              .from(STORAGE_BUCKET_NAME)
+              .download(effectivePath);
+            if (!error && data) {
+              blob = data;
+            }
+          } catch (e) {}
+        }
+
+        if (!blob && url) {
+          const response = await fetch(url, { mode: 'cors', credentials: 'omit' });
+          if (!response.ok) throw new Error(`Download failed (${response.status})`);
+          blob = await response.blob();
+        }
+
+        if (!blob) {
+          throw new Error('Could not retrieve file blob.');
+        }
+
+        const objectUrl = URL.createObjectURL(blob);
+        const link = document.createElement('a');
+        link.href = objectUrl;
+        link.download = resolvedName;
+        link.style.display = 'none';
+        document.body.appendChild(link);
+        link.click();
+        link.remove();
+        setTimeout(() => URL.revokeObjectURL(objectUrl), 5000);
+      } catch (err) {
+        if (url) {
+          window.open(url, '_blank', 'noopener,noreferrer');
+          showToast('Opened file in a new tab for saving.', 'info');
+        } else {
+          showToast('Download error: ' + err.message, 'error');
+        }
+      }
+    }
+
+    function downloadAttachmentById(paperId, solutionId = '') {
+      const paper = papers.find((p) => p.id === paperId);
+      if (!paper) {
+        showToast('Paper not found.', 'error');
+        return;
+      }
+
+      if (solutionId) {
+        const sol = (Array.isArray(paper.solutions) ? paper.solutions : []).find((s) => s.id === solutionId);
+        if (!sol) {
+          showToast('Solution not found.', 'error');
+          return;
+        }
+        const solUrl = sol.file_url || (sol.attachment && (sol.attachment.url || sol.attachment.dataUrl)) || '';
+        const solName = sol.file_name || (sol.attachment && sol.attachment.name) || 'Solution_File.pdf';
+        const solPath = sol.storagePath || (sol.attachment && sol.attachment.storagePath) || '';
+        triggerFileDownload(solUrl, solName, solPath);
+        return;
+      }
+
+      const fileUrl = paper.file_url || (paper.attachment && (paper.attachment.url || paper.attachment.dataUrl)) || '';
+      const fileName = paper.file_name || (paper.attachment && paper.attachment.name) || 'Question_Paper.pdf';
+      const storagePath = (paper.attachment && paper.attachment.storagePath) || '';
+      triggerFileDownload(fileUrl, fileName, storagePath);
+    }
+
+    // -----------------------------------------------------------------------
+    // 4B. STUDENT AUTHENTICATION (SUPABASE EMAIL + PASSWORD)
+    // -----------------------------------------------------------------------
+    function updateAuthUi() {
+      const signInBtn = document.getElementById('auth-signin-btn');
+      const loggedInGroup = document.getElementById('auth-logged-in-group');
+      const userBadge = document.getElementById('auth-user-badge');
+
+      if (!signInBtn || !loggedInGroup || !userBadge) return;
+
+      if (currentUser) {
+        signInBtn.classList.add('hidden');
+        loggedInGroup.classList.remove('hidden');
+        loggedInGroup.classList.add('flex');
+        userBadge.textContent = currentUser.email || 'Logged In';
+        userBadge.title = `Signed in as ${currentUser.email || currentUser.id}`;
+      } else {
+        signInBtn.classList.remove('hidden');
+        loggedInGroup.classList.add('hidden');
+        loggedInGroup.classList.remove('flex');
+        userBadge.textContent = '';
+      }
+    }
+
+    function openAuthModal(mode = 'login', nextAction = null) {
+      postAuthAction = nextAction;
+      document.getElementById('auth-form').reset();
+      const statusEl = document.getElementById('auth-status-banner');
+      statusEl.classList.add('hidden');
+      statusEl.textContent = '';
+      switchAuthTab(mode);
+      const modal = document.getElementById('auth-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('auth-email-input').focus();
+    }
+
+    function closeAuthModal() {
+      const modal = document.getElementById('auth-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function switchAuthTab(mode) {
+      authModalMode = mode === 'register' ? 'register' : 'login';
+      const loginTab = document.getElementById('authtab-login');
+      const regTab = document.getElementById('authtab-register');
+      const confirmGroup = document.getElementById('auth-confirm-password-group');
+      const confirmInput = document.getElementById('auth-confirm-password-input');
+      const submitBtn = document.getElementById('auth-submit-btn');
+
+      if (loginTab) {
+        loginTab.className = `px-4 py-2 text-xs font-bold rounded-t-xl border-b-2 cursor-pointer ${
+          authModalMode === 'login'
+            ? 'accent-border accent-text bg-slate-50 dark:bg-slate-800/60'
+            : 'border-transparent text-slate-500 dark:text-slate-400'
+        }`;
+      }
+      if (regTab) {
+        regTab.className = `px-4 py-2 text-xs font-bold rounded-t-xl border-b-2 cursor-pointer ${
+          authModalMode === 'register'
+            ? 'accent-border accent-text bg-slate-50 dark:bg-slate-800/60'
+            : 'border-transparent text-slate-500 dark:text-slate-400'
+        }`;
+      }
+      if (confirmGroup && confirmInput) {
+        const isReg = authModalMode === 'register';
+        confirmGroup.classList.toggle('hidden', !isReg);
+        confirmInput.required = isReg;
+      }
+      if (submitBtn) {
+        submitBtn.textContent = authModalMode === 'register' ? 'Create Account' : 'Sign In';
+      }
+    }
+
+    function showAuthStatus(message, isError = false) {
+      const statusEl = document.getElementById('auth-status-banner');
+      if (!statusEl) return;
+      statusEl.className = `rounded-xl px-3.5 py-2.5 text-xs font-medium ${
+        isError
+          ? 'bg-red-500/15 text-red-700 dark:text-red-300 border border-red-500/30'
+          : 'bg-emerald-500/15 text-emerald-700 dark:text-emerald-300 border border-emerald-500/30'
+      }`;
+      statusEl.textContent = message;
+      statusEl.classList.remove('hidden');
+    }
+
+    async function handleAuthSubmit(event) {
+      event.preventDefault();
+      if (!supabaseClient) initSupabaseClient();
+      if (!supabaseClient) {
+        showAuthStatus('Supabase connection is not configured.', true);
+        return;
+      }
+
+      const email = document.getElementById('auth-email-input').value.trim();
+      const password = document.getElementById('auth-password-input').value;
+      const confirmPassword = document.getElementById('auth-confirm-password-input').value;
+      const submitBtn = document.getElementById('auth-submit-btn');
+
+      if (!email || !password) {
+        showAuthStatus('Please enter both email and password.', true);
+        return;
+      }
+
+      if (authModalMode === 'register' && password !== confirmPassword) {
+        showAuthStatus('Passwords do not match.', true);
+        return;
+      }
+
+      submitBtn.disabled = true;
+      const origLabel = submitBtn.textContent;
+      submitBtn.textContent = authModalMode === 'register' ? 'Creating Account...' : 'Signing In...';
+
+      try {
+        if (authModalMode === 'register') {
+          const { data, error } = await supabaseClient.auth.signUp({ email, password });
+          if (error) throw error;
+
+          if (data && data.session && data.user) {
+            currentUser = data.user;
+            updateAuthUi();
+            renderPapersGrid();
+            closeAuthModal();
+            showToast(`Welcome, ${currentUser.email}!`, 'success');
+            if (typeof postAuthAction === 'function') {
+              const fn = postAuthAction;
+              postAuthAction = null;
+              fn();
+            }
+          } else {
+            showAuthStatus('Registration successful! Please check your email inbox to confirm your account, then sign in.', false);
+            switchAuthTab('login');
+          }
+        } else {
+          const { data, error } = await supabaseClient.auth.signInWithPassword({ email, password });
+          if (error) throw error;
+
+          currentUser = data.user;
+          updateAuthUi();
+          renderPapersGrid();
+          closeAuthModal();
+          showToast(`Signed in as ${currentUser.email}`, 'success');
+          if (typeof postAuthAction === 'function') {
+            const fn = postAuthAction;
+            postAuthAction = null;
+            fn();
+          }
+        }
+      } catch (err) {
+        showAuthStatus(err.message || 'Authentication failed.', true);
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = origLabel;
+      }
+    }
+
+    async function handleLogout() {
+      if (supabaseClient) {
+        try {
+          await supabaseClient.auth.signOut();
+        } catch (e) {}
+      }
+      currentUser = null;
+      updateAuthUi();
+      renderPapersGrid();
+      if (activeViewingPaperId) {
+        const refreshed = papers.find((p) => p.id === activeViewingPaperId);
+        if (refreshed) renderPaperViewerContent(refreshed);
+      }
+      showToast('You have been logged out.', 'info');
+    }
+
+    // -----------------------------------------------------------------------
+    // 5. THEME, BRANDING & STATIC ICONS
+    // -----------------------------------------------------------------------
+    function hexToRgba(hex, alpha) {
+      const clean = (hex || '#2563eb').replace('#', '');
+      if (clean.length !== 6) return `rgba(37, 99, 235, ${alpha})`;
+      const r = parseInt(clean.slice(0, 2), 16);
+      const g = parseInt(clean.slice(2, 4), 16);
+      const b = parseInt(clean.slice(4, 6), 16);
+      return `rgba(${r}, ${g}, ${b}, ${alpha})`;
+    }
+
+    function darkenHex(hex, percent = 14) {
+      const clean = (hex || '#2563eb').replace('#', '');
+      if (clean.length !== 6) return '#1d4ed8';
+      const factor = 1 - percent / 100;
+      const r = Math.max(0, Math.round(parseInt(clean.slice(0, 2), 16) * factor));
+      const g = Math.max(0, Math.round(parseInt(clean.slice(2, 4), 16) * factor));
+      const b = Math.max(0, Math.round(parseInt(clean.slice(4, 6), 16) * factor));
+      return `#${r.toString(16).padStart(2, '0')}${g.toString(16).padStart(2, '0')}${b.toString(16).padStart(2, '0')}`;
+    }
+
+    function applyThemeAndBranding() {
+      const root = document.documentElement;
+      const isDark = settings.defaultTheme !== 'light';
+      root.classList.toggle('dark', isDark);
+
+      document.documentElement.style.setProperty('--pyq-accent', settings.accentColor || '#2563eb');
+      document.documentElement.style.setProperty('--pyq-accent-hover', darkenHex(settings.accentColor || '#2563eb', 14));
+      document.documentElement.style.setProperty('--pyq-accent-soft', hexToRgba(settings.accentColor || '#2563eb', 0.14));
+
+      const brandTitle = settings.brandTitle || 'PYQHub';
+      const collegeTag = settings.collegeTag || 'Digboi College';
+
+      document.title = `${brandTitle} — ${collegeTag}`;
+      document.getElementById('nav-brand-title').textContent = brandTitle;
+      document.getElementById('nav-college-badge').textContent = collegeTag;
+      document.getElementById('footer-brand-name').textContent = brandTitle;
+
+      const themeIconContainer = document.getElementById('theme-toggle-icon');
+      if (themeIconContainer) {
+        themeIconContainer.innerHTML = isDark ? icon('sun', 'w-4 h-4') : icon('moon', 'w-4 h-4');
+      }
+
+      const adminBtnIcon = document.getElementById('admin-btn-icon');
+      const adminBtnLabel = document.getElementById('admin-btn-label');
+      if (adminBtnIcon && adminBtnLabel) {
+        adminBtnIcon.innerHTML = isAdminUnlocked ? icon('unlock', 'w-4 h-4 text-amber-500') : icon('lock', 'w-4 h-4');
+        adminBtnLabel.textContent = isAdminUnlocked ? 'Admin (Open)' : 'Admin';
+      }
+
+      const adminBanner = document.getElementById('admin-active-banner');
+      if (adminBanner) {
+        adminBanner.classList.toggle('hidden', !isAdminUnlocked);
+      }
+
+      if (backendConfig.provider === 'supabase') {
+        updateSyncStatusBadge('Supabase Live Sync');
+      } else if (backendConfig.provider === 'firebase') {
+        updateSyncStatusBadge('Firebase Connected');
+      } else {
+        updateSyncStatusBadge('Local & Live Tab Sync');
+      }
+    }
+
+    function toggleThemeMode() {
+      settings.defaultTheme = document.documentElement.classList.contains('dark') ? 'light' : 'dark';
+      persistLocalState(false);
+      applyThemeAndBranding();
+    }
+
+    function hydrateStaticIcons() {
+      const map = {
+        'brand-icon-wrap': icon('book', 'w-5 h-5'),
+        'search-input-icon': icon('search', 'w-4 h-4'),
+        'add-pyq-btn-icon': icon('plus', 'w-4 h-4'),
+        'manual-btn-icon': icon('help', 'w-4 h-4'),
+        'auth-user-icon': icon('user', 'w-4 h-4'),
+        'auth-logout-icon': icon('logout', 'w-3.5 h-3.5'),
+        'refresh-sync-icon': icon('refresh', 'w-3 h-3'),
+        'admin-banner-icon': icon('unlock', 'w-5 h-5'),
+        'footer-book-icon': icon('book', 'w-4 h-4'),
+        'footer-external-icon': icon('external', 'w-3.5 h-3.5'),
+        'add-pyq-header-icon': icon('fileText', 'w-5 h-5'),
+        'close-add-pyq-btn': icon('x', 'w-5 h-5'),
+        'close-viewer-btn': icon('x', 'w-5 h-5'),
+        'viewer-add-sol-icon': icon('plus', 'w-4 h-4'),
+        'add-sol-header-icon': icon('checkCircle', 'w-5 h-5'),
+        'close-add-sol-btn': icon('x', 'w-5 h-5'),
+        'manual-header-icon': icon('help', 'w-5 h-5'),
+        'close-manual-btn': icon('x', 'w-5 h-5'),
+        'feedback-header-icon': icon('message', 'w-5 h-5'),
+        'close-feedback-btn': icon('x', 'w-5 h-5'),
+        'auth-modal-icon': icon('user', 'w-5 h-5'),
+        'close-auth-modal-btn': icon('x', 'w-5 h-5'),
+        'admin-login-icon': icon('lock', 'w-5 h-5'),
+        'close-admin-login-btn': icon('x', 'w-5 h-5'),
+        'close-admin-dash-btn': icon('x', 'w-5 h-5')
+      };
+      for (const [id, markup] of Object.entries(map)) {
+        const el = document.getElementById(id);
+        if (el) el.innerHTML = markup;
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 6. STREAM PILLS & DYNAMIC FILTERS
+    // -----------------------------------------------------------------------
+    function renderStreamPills() {
+      const container = document.getElementById('stream-pills-container');
+      if (!container) return;
+
+      const allPill = `
+        <button
+          type="button"
+          onclick="selectStreamFilter('')"
+          class="px-3 py-1.5 rounded-xl text-xs font-bold transition cursor-pointer ${
+            activeStreamFilter === ''
+              ? 'accent-bg text-white shadow-sm'
+              : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+          }"
+        >
+          All Streams
+        </button>
+      `;
+
+      const streamButtons = STREAMS.map((streamName) => {
+        const isActive = activeStreamFilter === streamName;
+        const count = papers.filter((p) => p.stream === streamName).length;
+        return `
+          <button
+            type="button"
+            data-stream-filter="${escapeHtml(streamName)}"
+            class="px-3 py-1.5 rounded-xl text-xs font-semibold transition inline-flex items-center gap-1.5 cursor-pointer ${
+              isActive
+                ? 'accent-bg text-white shadow-sm'
+                : 'bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300 hover:bg-slate-200 dark:hover:bg-slate-700'
+            }"
+          >
+            <span>${escapeHtml(streamName)}</span>
+            ${count > 0 ? `<span class="px-1.5 py-0.2 rounded-full text-[10px] font-mono ${isActive ? 'bg-white/20 text-white' : 'bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300'}">${count}</span>` : ''}
+          </button>
+        `;
+      }).join('');
+
+      container.innerHTML = allPill + streamButtons;
+    }
+
+    function selectStreamFilter(streamName) {
+      activeStreamFilter = streamName;
+      populateFilterDropdowns();
+      renderStreamPills();
+      renderPapersGrid();
+    }
+
+    function populateFilterDropdowns() {
+      const deptSelect = document.getElementById('filter-department');
+      const yearSelect = document.getElementById('filter-year');
+      const semSelect = document.getElementById('filter-sem');
+
+      const prevDept = deptSelect.value;
+      const prevYear = yearSelect.value;
+      const prevSem = semSelect.value;
+
+      const scopedPapers = activeStreamFilter
+        ? papers.filter((p) => p.stream === activeStreamFilter)
+        : papers;
+
+      const departments = [...new Set(scopedPapers.map((p) => p.department).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+      const years = [...new Set(scopedPapers.map((p) => String(p.year)).filter(Boolean))].sort((a, b) => Number(b) - Number(a));
+      const sems = [...new Set(scopedPapers.map((p) => p.sem).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+
+      deptSelect.innerHTML = '<option value="">All Departments</option>' + departments.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+      yearSelect.innerHTML = '<option value="">All Years</option>' + years.map((y) => `<option value="${escapeHtml(y)}">${escapeHtml(y)}</option>`).join('');
+      semSelect.innerHTML = '<option value="">All Semesters</option>' + sems.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+
+      if (departments.includes(prevDept)) deptSelect.value = prevDept;
+      if (years.includes(prevYear)) yearSelect.value = prevYear;
+      if (sems.includes(prevSem)) semSelect.value = prevSem;
+    }
+
+    function handleSearchInput() {
+      renderPapersGrid();
+    }
+
+    function handleFilterChange() {
+      renderPapersGrid();
+    }
+
+    function resetAllFilters() {
+      activeStreamFilter = '';
+      const searchEl = document.getElementById('global-search-input');
+      if (searchEl) searchEl.value = '';
+      document.getElementById('filter-department').value = '';
+      document.getElementById('filter-year').value = '';
+      document.getElementById('filter-sem').value = '';
+      document.getElementById('filter-answer-key').value = '';
+      document.getElementById('filter-sort').value = 'newest';
+      populateFilterDropdowns();
+      renderStreamPills();
+      renderPapersGrid();
+    }
+
+    // -----------------------------------------------------------------------
+    // 7. RENDERING PAPERS, OWNERSHIP PERMISSIONS & BLANK SLATE
+    // -----------------------------------------------------------------------
+    function getFilteredPapers() {
+      const q = (document.getElementById('global-search-input')?.value || '').trim().toLowerCase();
+      const dept = document.getElementById('filter-department')?.value || '';
+      const year = document.getElementById('filter-year')?.value || '';
+      const sem = document.getElementById('filter-sem')?.value || '';
+      const keyFilter = document.getElementById('filter-answer-key')?.value || '';
+      const sortBy = document.getElementById('filter-sort')?.value || 'newest';
+
+      let list = papers.filter((p) => {
+        if (activeStreamFilter && p.stream !== activeStreamFilter) return false;
+        if (dept && p.department !== dept) return false;
+        if (year && String(p.year) !== year) return false;
+        if (sem && p.sem !== sem) return false;
+        if (keyFilter === 'yes' && !p.answerKeyIncluded) return false;
+        if (keyFilter === 'no' && p.answerKeyIncluded) return false;
+        if (q) {
+          const hay = [
+            p.paperName,
+            p.department,
+            p.subject || '',
+            p.stream,
+            String(p.year),
+            p.sem,
+            p.notes || '',
+            p.contributor || ''
+          ].join(' ').toLowerCase();
+          if (!hay.includes(q)) return false;
+        }
+        return true;
+      });
+
+      list.sort((a, b) => {
+        if (sortBy === 'year_desc') return Number(b.year) - Number(a.year);
+        if (sortBy === 'year_asc') return Number(a.year) - Number(b.year);
+        if (sortBy === 'solutions_desc') return (b.solutions?.length || 0) - (a.solutions?.length || 0);
+        return new Date(b.createdAt || 0) - new Date(a.createdAt || 0);
+      });
+
+      return list;
+    }
+
+    function renderSummaryCounters(filteredList) {
+      const totalSolutions = filteredList.reduce((acc, p) => acc + (Array.isArray(p.solutions) ? p.solutions.length : 0), 0);
+      document.getElementById('results-count-badge').textContent = String(filteredList.length);
+      document.getElementById('results-count-label').textContent = filteredList.length === 1 ? 'Question Paper' : 'Question Papers';
+      document.getElementById('total-solutions-label').textContent = `${totalSolutions} ${totalSolutions === 1 ? 'Solution' : 'Solutions'}`;
+    }
+
+    function canDeletePaper(paper) {
+      if (isAdminUnlocked) return true;
+      if (!currentUser || !paper) return false;
+      if (paper.user_id && currentUser.id === paper.user_id) return true;
+      if (paper.user_email && currentUser.email && paper.user_email.trim().toLowerCase() === currentUser.email.trim().toLowerCase()) {
+        return true;
+      }
+      return false;
+    }
+
+    function canDeleteSolution(solution) {
+      if (isAdminUnlocked) return true;
+      if (!currentUser || !solution) return false;
+      if (solution.user_id && currentUser.id === solution.user_id) return true;
+      if (solution.user_email && currentUser.email && solution.user_email.trim().toLowerCase() === currentUser.email.trim().toLowerCase()) {
+        return true;
+      }
+      return false;
+    }
+
+    function renderPapersGrid() {
+      const container = document.getElementById('papers-container');
+      const filtered = getFilteredPapers();
+      renderSummaryCounters(filtered);
+
+      if (filtered.length === 0) {
+        const isBlankArchive = papers.length === 0;
+        container.innerHTML = `
+          <div class="rounded-2xl border border-dashed border-slate-300 dark:border-slate-700 bg-white dark:bg-slate-900/60 px-6 py-14 text-center space-y-3">
+            <div class="w-12 h-12 rounded-2xl accent-soft-bg accent-text mx-auto flex items-center justify-center">
+              ${icon('book', 'w-6 h-6')}
+            </div>
+            <h2 class="font-display font-bold text-lg sm:text-xl text-slate-900 dark:text-white">
+              ${isBlankArchive ? 'No Question Papers Uploaded Yet' : 'No Matching Question Papers'}
+            </h2>
+            <p class="text-xs sm:text-sm text-slate-500 dark:text-slate-400 max-w-md mx-auto">
+              ${
+                isBlankArchive
+                  ? 'The archive is currently blank. Sign in and add a Previous Year Question paper for your stream and semester.'
+                  : 'Try clearing or adjusting your search query, stream pill, or dropdown filters.'
+              }
+            </p>
+            <div class="pt-2 flex flex-wrap items-center justify-center gap-2.5">
+              <button
+                type="button"
+                onclick="openAddPyqModal()"
+                class="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl accent-bg text-white text-xs sm:text-sm font-bold shadow-sm cursor-pointer"
+              >
+                ${icon('plus', 'w-4 h-4')}
+                <span>Add a PYQ</span>
+              </button>
+              ${
+                !isBlankArchive
+                  ? `<button type="button" onclick="resetAllFilters()" class="px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700 text-xs sm:text-sm font-semibold text-slate-700 dark:text-slate-200 cursor-pointer">Reset Filters</button>`
+                  : ''
+              }
+            </div>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = `
+        <div class="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
+          ${filtered.map((paper) => renderPaperCard(paper)).join('')}
+        </div>
+      `;
+    }
+
+    function renderPaperCard(paper) {
+      const solCount = Array.isArray(paper.solutions) ? paper.solutions.length : 0;
+      const hasKey = Boolean(paper.answerKeyIncluded);
+      const fileUrl = paper.file_url || (paper.attachment && (paper.attachment.url || paper.attachment.dataUrl)) || '';
+      const fileName = paper.file_name || (paper.attachment && paper.attachment.name) || 'Paper File';
+      const allowDelete = canDeletePaper(paper);
+      const safePaperId = escapeHtml(paper.id);
+
+      return `
+        <article
+          data-action="view-paper"
+          data-paper-id="${safePaperId}"
+          class="group rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900/90 hover:border-blue-500/60 dark:hover:border-blue-400/50 p-4 sm:p-5 shadow-sm hover:shadow-md transition flex flex-col justify-between gap-4 cursor-pointer"
+        >
+          <div class="space-y-2.5">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex flex-wrap items-center gap-1.5">
+                <span class="inline-flex items-center px-2.5 py-0.5 rounded-lg text-xs font-bold accent-soft-bg accent-text">
+                  ${escapeHtml(paper.stream || 'General')}
+                </span>
+                ${paper.subject ? `<span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">${escapeHtml(paper.subject)}</span>` : ''}
+              </div>
+
+              ${
+                hasKey
+                  ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-[11px] font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">
+                      ${icon('checkCircle', 'w-3.5 h-3.5')}
+                      <span>Answer Key</span>
+                    </span>`
+                  : `<span class="inline-flex items-center px-2 py-0.5 rounded-lg text-[11px] font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">
+                      No Key Yet
+                    </span>`
+              }
+            </div>
+
+            <h3 class="font-display font-bold text-base text-slate-900 dark:text-white group-hover:accent-text transition line-clamp-2">
+              ${escapeHtml(paper.paperName)}
+            </h3>
+
+            <div class="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-slate-600 dark:text-slate-300">
+              ${paper.department ? `<span><strong>Dept:</strong> ${escapeHtml(paper.department)}</span><span>•</span>` : ''}
+              <span><strong>Year:</strong> ${escapeHtml(String(paper.year))}</span>
+              <span>•</span>
+              <span><strong>Sem:</strong> ${escapeHtml(paper.sem)}</span>
+            </div>
+
+            ${
+              paper.notes
+                ? `<p class="text-xs text-slate-500 dark:text-slate-400 line-clamp-2 leading-relaxed">${escapeHtml(paper.notes)}</p>`
+                : ''
+            }
+          </div>
+
+          <div class="pt-3 border-t border-slate-100 dark:border-slate-800 flex items-center justify-between gap-2">
+            <div class="flex items-center gap-2 text-xs text-slate-500 dark:text-slate-400">
+              <span class="font-semibold text-slate-700 dark:text-slate-200">${solCount}</span>
+              <span>${solCount === 1 ? 'Solution' : 'Solutions'}</span>
+              ${
+                fileUrl
+                  ? `<button
+                      type="button"
+                      data-action="view-paper"
+                      data-paper-id="${safePaperId}"
+                      title="View paper online"
+                      class="inline-flex items-center gap-1 text-xs font-semibold accent-text hover:underline cursor-pointer"
+                    >
+                      ${icon('eye', 'w-3.5 h-3.5')}
+                      <span>View</span>
+                    </button>
+                    <button
+                      type="button"
+                      data-action="download-paper"
+                      data-paper-id="${safePaperId}"
+                      title="Download ${escapeHtml(fileName)}"
+                      class="inline-flex items-center gap-1 text-xs font-semibold accent-text hover:underline cursor-pointer"
+                    >
+                      <span>•</span>
+                      ${icon('download', 'w-3.5 h-3.5')}
+                      <span>Download</span>
+                    </button>`
+                  : ''
+              }
+            </div>
+
+            <div class="flex items-center gap-1.5">
+              <button
+                type="button"
+                data-action="add-solution"
+                data-paper-id="${safePaperId}"
+                class="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold transition cursor-pointer"
+              >
+                ${icon('plus', 'w-3.5 h-3.5')}
+                <span>Add Solution</span>
+              </button>
+
+              ${
+                allowDelete
+                  ? `<button
+                      type="button"
+                      data-action="delete-paper"
+                      data-paper-id="${safePaperId}"
+                      title="Delete your uploaded paper"
+                      class="p-1.5 rounded-xl border border-red-200 dark:border-red-900/60 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-950/50 transition cursor-pointer"
+                    >
+                      ${icon('trash', 'w-4 h-4')}
+                    </button>`
+                  : ''
+              }
+            </div>
+          </div>
+        </article>
+      `;
+    }
+
+    function renderAll() {
+      renderStreamPills();
+      renderPapersGrid();
+    }
+
+    // -----------------------------------------------------------------------
+    // 8. ADD A PYQ MODAL & SUPABASE STORAGE UPLOAD HANDLING
+    // -----------------------------------------------------------------------
+    function populatePyqStreamSelect() {
+      const select = document.getElementById('pyq-stream');
+      if (!select) return;
+      select.innerHTML = '<option value="">Select Stream</option>' + STREAMS.map((s) => `<option value="${escapeHtml(s)}">${escapeHtml(s)}</option>`).join('');
+      if (activeStreamFilter && STREAMS.includes(activeStreamFilter)) {
+        select.value = activeStreamFilter;
+      }
+    }
+
+    function handlePyqSubjectChange() {
+      const subject = document.getElementById('pyq-subject').value;
+      const stream = document.getElementById('pyq-stream');
+      const streamRequired = !['AEC', 'VAC'].includes(subject);
+      const departmentRequired = ['MDC', 'SEC'].includes(subject);
+      const streamMarker = document.getElementById('pyq-stream-required');
+      const departmentMarker = document.getElementById('pyq-department-required');
+      const deptSelect = document.getElementById('pyq-department-select');
+      const deptInput = document.getElementById('pyq-department');
+
+      if (stream) stream.required = streamRequired;
+      if (streamMarker) streamMarker.classList.toggle('hidden', !streamRequired);
+      if (departmentMarker) departmentMarker.classList.toggle('hidden', !departmentRequired);
+      if (deptSelect) deptSelect.required = departmentRequired && !deptSelect.classList.contains('hidden');
+      if (deptInput) deptInput.required = departmentRequired && !deptInput.classList.contains('hidden');
+    }
+
+    function handlePyqStreamChange() {
+      const streamVal = document.getElementById('pyq-stream').value;
+      const subject = document.getElementById('pyq-subject').value;
+      const departmentRequired = ['MDC', 'SEC'].includes(subject);
+      const deptSelect = document.getElementById('pyq-department-select');
+      const deptInput = document.getElementById('pyq-department');
+      if (!deptSelect || !deptInput) return;
+
+      const departments = streamVal === 'B.A' ? BA_DEPARTMENTS
+        : streamVal === 'B.Sc' ? BSC_DEPARTMENTS : null;
+
+      if (departments) {
+        deptSelect.innerHTML = '<option value="">Select Department</option>' +
+          departments.map((d) => `<option value="${escapeHtml(d)}">${escapeHtml(d)}</option>`).join('');
+        deptSelect.value = '';
+        deptSelect.classList.remove('hidden');
+        deptInput.classList.add('hidden');
+        deptSelect.required = departmentRequired;
+        deptInput.required = false;
+        deptInput.value = '';
+      } else {
+        deptSelect.classList.add('hidden');
+        deptSelect.required = false;
+        deptInput.classList.remove('hidden');
+        deptInput.value = '';
+        if (streamVal === 'M.Sc Physics') deptInput.value = 'Physics';
+        else if (streamVal === 'M.Sc Life Science') deptInput.value = 'Life Science';
+        else if (streamVal === 'M.Com') deptInput.value = 'Commerce';
+        deptInput.required = departmentRequired;
+      }
+      handlePyqSubjectChange();
+    }
+
+    function openAddPyqModal() {
+      if (!currentUser) {
+        showToast('Please sign in or register to upload a PYQ paper.', 'info');
+        openAuthModal('login', () => openAddPyqModal());
+        return;
+      }
+
+      pendingPyqFile = null;
+      document.getElementById('add-pyq-form').reset();
+      document.getElementById('pyq-file-preview').textContent = '';
+      const contributorInput = document.getElementById('pyq-contributor');
+      if (contributorInput && currentUser && currentUser.email) {
+        contributorInput.value = currentUser.email.split('@')[0];
+      }
+      populatePyqStreamSelect();
+      handlePyqStreamChange();
+      handlePyqSubjectChange();
+      const modal = document.getElementById('add-pyq-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('pyq-year').focus();
+    }
+
+    function closeAddPyqModal() {
+      const modal = document.getElementById('add-pyq-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function isValidPdfOrImageFile(file) {
+      if (!file) return false;
+      const allowedMimeTypes = [
+        'application/pdf',
+        'image/png',
+        'image/jpeg',
+        'image/jpg',
+        'image/webp'
+      ];
+      if (file.type && allowedMimeTypes.includes(file.type.toLowerCase())) {
+        return true;
+      }
+      return /\.(pdf|png|jpe?g|webp)$/i.test(file.name || '');
+    }
+
+    function handleFileSelection(event, targetType) {
+      const file = event.target.files && event.target.files[0];
+      const previewEl = document.getElementById(targetType === 'pyq' ? 'pyq-file-preview' : 'solution-file-preview');
+
+      if (!file) {
+        if (targetType === 'pyq') pendingPyqFile = null;
+        else pendingSolutionFile = null;
+        if (previewEl) previewEl.textContent = '';
+        return;
+      }
+
+      if (targetType === 'solution' && !isValidPdfOrImageFile(file)) {
+        showToast('Solutions can only be uploaded as a PDF or Image (.pdf, .png, .jpg, .jpeg, .webp).', 'error');
+        event.target.value = '';
+        pendingSolutionFile = null;
+        if (previewEl) previewEl.textContent = '';
+        return;
+      }
+
+      if (file.size > 15 * 1024 * 1024) {
+        showToast('Please select a file smaller than 15 MB.', 'error');
+        event.target.value = '';
+        if (targetType === 'pyq') pendingPyqFile = null;
+        else pendingSolutionFile = null;
+        if (previewEl) previewEl.textContent = '';
+        return;
+      }
+
+      if (targetType === 'pyq') pendingPyqFile = file;
+      else pendingSolutionFile = file;
+
+      if (previewEl) {
+        previewEl.textContent = `Selected: ${file.name} (${Math.max(1, Math.round(file.size / 1024))} KB)`;
+      }
+    }
+
+    async function handleAddPyqSubmit(event) {
+      event.preventDefault();
+      if (!currentUser) {
+        showToast('Please sign in to upload a PYQ paper.', 'error');
+        openAuthModal('login');
+        return;
+      }
+
+      const year = document.getElementById('pyq-year').value.trim();
+      const sem = document.getElementById('pyq-sem').value.trim();
+      const subject = document.getElementById('pyq-subject').value.trim();
+      const stream = document.getElementById('pyq-stream').value.trim();
+      const deptSelect = document.getElementById('pyq-department-select');
+      const department = deptSelect.classList.contains('hidden')
+        ? document.getElementById('pyq-department').value.trim()
+        : deptSelect.value.trim();
+      const paperName = document.getElementById('pyq-paper-name').value.trim();
+      const answerKeyIncluded = document.getElementById('pyq-answer-key').checked;
+      const notes = document.getElementById('pyq-notes').value.trim();
+      const contributor = document.getElementById('pyq-contributor').value.trim() || currentUser.email || 'Student Contributor';
+
+      const streamRequired = !['AEC', 'VAC'].includes(subject);
+      const departmentRequired = subject === 'MDC' || subject === 'SEC';
+      if (!year || !sem || !subject || (streamRequired && !stream) || !paperName || (departmentRequired && !department)) {
+        showToast('Please complete all required fields (*).', 'error');
+        return;
+      }
+
+      const saveBtn = document.getElementById('save-pyq-submit-btn');
+      saveBtn.disabled = true;
+      saveBtn.textContent = pendingPyqFile ? 'Uploading File & Saving...' : 'Saving Paper...';
+
+      try {
+        let uploadedAttachment = null;
+        if (pendingPyqFile) {
+          if (hasSupabaseConfigured()) {
+            uploadedAttachment = await uploadFileToSupabaseStorage(pendingPyqFile, 'papers');
+          } else {
+            throw new Error('Supabase Storage must be active to upload files.');
+          }
+        }
+
+        const newPaper = {
+          id: 'pyq_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          year: Number(year),
+          sem,
+          subject,
+          stream,
+          department,
+          paperName,
+          answerKeyIncluded,
+          notes,
+          contributor,
+          user_id: currentUser.id,
+          user_email: currentUser.email || '',
+          file_url: uploadedAttachment ? uploadedAttachment.url : null,
+          file_name: uploadedAttachment ? uploadedAttachment.name : null,
+          file_type: uploadedAttachment ? uploadedAttachment.type : null,
+          attachment: uploadedAttachment,
+          solutions: [],
+          createdAt: new Date().toISOString()
+        };
+
+        await pushPaperToRemote(newPaper);
+
+        papers.unshift(newPaper);
+        persistLocalState(true);
+        populateFilterDropdowns();
+        renderAll();
+        closeAddPyqModal();
+        showToast('PYQ paper published across all devices!', 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not upload PYQ paper.', 'error');
+      } finally {
+        saveBtn.disabled = false;
+        saveBtn.textContent = 'Save PYQ Paper';
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 9. PAPER VIEWER, ADD SOLUTION (PDF/IMAGE ONLY) & UPLOADER DELETE
+    // -----------------------------------------------------------------------
+    function openPaperViewerModal(paperId) {
+      const paper = papers.find((p) => p.id === paperId);
+      if (!paper) return;
+      activeViewingPaperId = paperId;
+      renderPaperViewerContent(paper);
+      const modal = document.getElementById('paper-viewer-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closePaperViewerModal() {
+      activeViewingPaperId = null;
+      const modal = document.getElementById('paper-viewer-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function renderPaperViewerContent(paper) {
+      document.getElementById('viewer-badges').innerHTML = `
+        <span class="px-2.5 py-0.5 rounded-lg text-xs font-bold accent-soft-bg accent-text">${escapeHtml(paper.stream || 'General')}</span>
+        ${paper.subject ? `<span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">${escapeHtml(paper.subject)}</span>` : ''}
+        ${paper.department ? `<span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">${escapeHtml(paper.department)}</span>` : ''}
+        <span class="px-2.5 py-0.5 rounded-lg text-xs font-semibold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200">${escapeHtml(String(paper.year))} • ${escapeHtml(paper.sem)}</span>
+        ${
+          paper.answerKeyIncluded
+            ? `<span class="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-lg text-xs font-bold bg-emerald-500/15 text-emerald-700 dark:text-emerald-300">${icon('checkCircle', 'w-3.5 h-3.5')} Answer Key Included</span>`
+            : `<span class="px-2.5 py-0.5 rounded-lg text-xs font-medium bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400">No Answer Key Yet</span>`
+        }
+      `;
+
+      document.getElementById('viewer-title').textContent = paper.paperName;
+      document.getElementById('viewer-meta').textContent = `Uploaded by ${paper.contributor || paper.user_email || 'Student Contributor'} • ${formatDate(paper.createdAt)}`;
+
+      const fileUrl = paper.file_url || (paper.attachment && (paper.attachment.url || paper.attachment.dataUrl)) || '';
+      const fileName = paper.file_name || (paper.attachment && paper.attachment.name) || 'Question_Paper.pdf';
+      const fileType = paper.file_type || (paper.attachment && paper.attachment.type) || '';
+      const safePaperId = escapeHtml(paper.id);
+
+      const attachmentMarkup = fileUrl
+        ? `
+          <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3.5 space-y-3">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100 min-w-0">
+                ${icon('fileText', 'w-4 h-4 accent-text shrink-0')}
+                <span class="truncate">${escapeHtml(fileName)}</span>
+              </div>
+              <div class="flex flex-wrap items-center gap-2">
+                <a
+                  href="${escapeHtml(fileUrl)}"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-slate-800 dark:text-slate-100 text-xs font-bold hover:bg-slate-100 dark:hover:bg-slate-800"
+                >
+                  ${icon('external', 'w-3.5 h-3.5')}
+                  <span>Open in New Tab</span>
+                </a>
+                <button
+                  type="button"
+                  data-action="download-paper"
+                  data-paper-id="${safePaperId}"
+                  class="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg accent-bg text-white text-xs font-bold cursor-pointer"
+                >
+                  ${icon('download', 'w-3.5 h-3.5')}
+                  <span>Download</span>
+                </button>
+              </div>
+            </div>
+            ${
+              fileType.startsWith('image/')
+                ? `<img src="${escapeHtml(fileUrl)}" alt="${escapeHtml(fileName)}" class="max-h-[75vh] w-full rounded-xl border border-slate-200 dark:border-slate-700 object-contain mx-auto bg-white" />`
+                : fileType === 'application/pdf' || /\.pdf(?:$|[?#])/i.test(fileName) || /\.pdf(?:$|[?#])/i.test(fileUrl)
+                  ? `<div class="space-y-2"><p class="text-[11px] text-slate-500 dark:text-slate-400">If the preview does not load in your browser, use Open in New Tab.</p><iframe src="${escapeHtml(fileUrl)}#toolbar=1&navpanes=0&view=FitH" title="${escapeHtml(fileName)}" loading="lazy" class="w-full h-[70vh] min-h-[420px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white" allow="fullscreen"></iframe></div>`
+                  : ''
+            }
+          </div>
+        `
+        : '';
+
+      const solutions = Array.isArray(paper.solutions) ? paper.solutions : [];
+      const solutionsMarkup = solutions.length > 0
+        ? solutions.map((sol, idx) => {
+            const solUrl = sol.file_url || (sol.attachment && (sol.attachment.url || sol.attachment.dataUrl)) || '';
+            const solFileName = sol.file_name || (sol.attachment && sol.attachment.name) || 'Solution_File.pdf';
+            const solFileType = sol.file_type || (sol.attachment && sol.attachment.type) || '';
+            const solNotes = sol.notes !== undefined ? sol.notes : (sol.content || '');
+            const canDelSol = canDeleteSolution(sol);
+            const safeSolId = escapeHtml(sol.id);
+            const isImageSol = solFileType.startsWith('image/') || /\.(png|jpe?g|webp)(?:$|[?#])/i.test(solFileName) || /\.(png|jpe?g|webp)(?:$|[?#])/i.test(solUrl);
+            const isPdfSol = solFileType === 'application/pdf' || /\.pdf(?:$|[?#])/i.test(solFileName) || /\.pdf(?:$|[?#])/i.test(solUrl);
+
+            return `
+              <div class="rounded-xl border border-emerald-500/30 bg-emerald-500/5 dark:bg-emerald-950/20 p-3.5 space-y-3">
+                <div class="flex flex-wrap items-center justify-between gap-2 text-xs">
+                  <span class="font-bold text-emerald-800 dark:text-emerald-300">Solution #${idx + 1} • ${escapeHtml(sol.author || sol.user_email || 'Student')}</span>
+                  <div class="flex items-center gap-2">
+                    <span class="text-slate-500 dark:text-slate-400">${formatDate(sol.createdAt)}</span>
+                    ${
+                      canDelSol
+                        ? `<button
+                            type="button"
+                            data-action="delete-solution"
+                            data-paper-id="${safePaperId}"
+                            data-solution-id="${safeSolId}"
+                            title="Delete your solution"
+                            class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 text-[11px] font-semibold hover:bg-red-500/10 cursor-pointer"
+                          >
+                            ${icon('trash', 'w-3 h-3')}
+                            <span>Delete</span>
+                          </button>`
+                        : ''
+                    }
+                  </div>
+                </div>
+                ${
+                  solNotes
+                    ? `<p class="text-xs sm:text-sm text-slate-800 dark:text-slate-200 whitespace-pre-wrap leading-relaxed">${escapeHtml(solNotes)}</p>`
+                    : ''
+                }
+                ${
+                  solUrl
+                    ? `<div class="space-y-2.5">
+                        <div class="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-white/80 dark:bg-slate-900/70 border border-emerald-500/20 px-3 py-2">
+                          <div class="flex items-center gap-2 text-xs font-bold text-slate-800 dark:text-slate-100 min-w-0">
+                            ${icon('fileText', 'w-4 h-4 text-emerald-600 dark:text-emerald-400 shrink-0')}
+                            <span class="truncate">${escapeHtml(solFileName)}</span>
+                          </div>
+                          <div class="flex flex-wrap items-center gap-2">
+                            <a href="${escapeHtml(solUrl)}" target="_blank" rel="noopener noreferrer" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg border border-slate-300 dark:border-slate-600 bg-white dark:bg-slate-900 text-xs font-bold accent-text hover:underline">
+                              ${icon('external', 'w-3.5 h-3.5')}
+                              <span>Open in New Tab</span>
+                            </a>
+                            <button
+                              type="button"
+                              data-action="download-solution"
+                              data-paper-id="${safePaperId}"
+                              data-solution-id="${safeSolId}"
+                              class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-bold cursor-pointer"
+                            >
+                              ${icon('download', 'w-3.5 h-3.5')}
+                              <span>Download</span>
+                            </button>
+                          </div>
+                        </div>
+                        ${
+                          isImageSol
+                            ? `<img src="${escapeHtml(solUrl)}" alt="${escapeHtml(solFileName)}" class="max-h-[65vh] w-full rounded-xl border border-slate-200 dark:border-slate-700 object-contain mx-auto bg-white" />`
+                            : isPdfSol
+                              ? `<iframe src="${escapeHtml(solUrl)}#toolbar=1&navpanes=0&view=FitH" title="${escapeHtml(solFileName)}" loading="lazy" class="w-full h-[60vh] min-h-[360px] rounded-xl border border-slate-200 dark:border-slate-700 bg-white" allow="fullscreen"></iframe>`
+                              : ''
+                        }
+                      </div>`
+                    : ''
+                }
+              </div>
+            `;
+          }).join('')
+        : `<p class="text-xs text-slate-500 dark:text-slate-400 italic">No solutions added yet. Click "Add Solution" below to upload a PDF or image solution.</p>`;
+
+      document.getElementById('viewer-body').innerHTML = `
+        <div class="space-y-2">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Question Notes &amp; Details</h4>
+          <div class="rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950/50 p-3.5 text-xs sm:text-sm text-slate-700 dark:text-slate-300 whitespace-pre-wrap leading-relaxed">
+            ${paper.notes ? escapeHtml(paper.notes) : '<span class="italic text-slate-400">No text notes provided for this paper.</span>'}
+          </div>
+        </div>
+
+        ${attachmentMarkup}
+
+        <div class="space-y-2.5">
+          <h4 class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+            Student Solutions (${solutions.length})
+          </h4>
+          <div class="space-y-2.5">${solutionsMarkup}</div>
+        </div>
+      `;
+
+      const leftActions = document.getElementById('viewer-left-actions');
+      if (leftActions) {
+        leftActions.innerHTML = canDeletePaper(paper)
+          ? `<button type="button" data-action="delete-paper-viewer" data-paper-id="${safePaperId}" class="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl border border-red-300 dark:border-red-800 text-red-600 dark:text-red-400 text-xs font-semibold hover:bg-red-500/10 cursor-pointer">${icon('trash', 'w-3.5 h-3.5')} Delete Paper</button>`
+          : '';
+      }
+    }
+
+    function openAddSolutionModal(paperId) {
+      const targetId = paperId || activeViewingPaperId;
+      if (!currentUser) {
+        showToast('Please sign in or register to add a solution.', 'info');
+        openAuthModal('login', () => openAddSolutionModal(targetId));
+        return;
+      }
+
+      const paper = papers.find((p) => p.id === targetId);
+      if (!paper) {
+        showToast('Please select a valid question paper first.', 'error');
+        return;
+      }
+
+      pendingSolutionFile = null;
+      document.getElementById('add-solution-form').reset();
+      document.getElementById('solution-file-preview').textContent = '';
+      document.getElementById('solution-paper-id').value = paper.id;
+      const solAuthorInput = document.getElementById('solution-author');
+      if (solAuthorInput && currentUser && currentUser.email) {
+        solAuthorInput.value = currentUser.email.split('@')[0];
+      }
+      document.getElementById('solution-marks-key').checked = true;
+      document.getElementById('solution-target-paper-label').textContent = `${paper.paperName} (${paper.year} • ${paper.sem})`;
+
+      const modal = document.getElementById('add-solution-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('solution-file').focus();
+    }
+
+    function closeAddSolutionModal() {
+      const modal = document.getElementById('add-solution-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleAddSolutionSubmit(event) {
+      event.preventDefault();
+      if (!currentUser) {
+        showToast('Please sign in to publish a solution.', 'error');
+        openAuthModal('login');
+        return;
+      }
+
+      const paperId = document.getElementById('solution-paper-id').value;
+      const author = document.getElementById('solution-author').value.trim() || currentUser.email || 'Student Contributor';
+      const notes = document.getElementById('solution-content').value.trim();
+      const marksKey = document.getElementById('solution-marks-key').checked;
+      const fileInput = document.getElementById('solution-file');
+      const selectedFile = pendingSolutionFile || (fileInput && fileInput.files && fileInput.files[0]);
+
+      if (!selectedFile) {
+        showToast('Please attach a PDF or Image file for the solution.', 'error');
+        return;
+      }
+
+      if (!isValidPdfOrImageFile(selectedFile)) {
+        showToast('Only PDF or Image files (.pdf, .png, .jpg, .jpeg, .webp) are allowed for solutions.', 'error');
+        return;
+      }
+
+      const paper = papers.find((p) => p.id === paperId);
+      if (!paper) {
+        showToast('Target paper could not be found.', 'error');
+        return;
+      }
+
+      const submitBtn = document.getElementById('save-solution-submit-btn');
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Uploading & Publishing...';
+
+      try {
+        if (!hasSupabaseConfigured()) {
+          throw new Error('Supabase Storage must be active to upload solution files.');
+        }
+
+        const uploadedAttachment = await uploadFileToSupabaseStorage(selectedFile, 'solutions');
+        if (!uploadedAttachment || !uploadedAttachment.url) {
+          throw new Error('Failed to upload solution file to storage.');
+        }
+
+        if (!Array.isArray(paper.solutions)) paper.solutions = [];
+        paper.solutions.push({
+          id: 'sol_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6),
+          author,
+          user_id: currentUser.id,
+          user_email: currentUser.email || '',
+          notes,
+          content: notes,
+          file_url: uploadedAttachment.url,
+          file_name: uploadedAttachment.name,
+          file_type: uploadedAttachment.type,
+          storagePath: uploadedAttachment.storagePath,
+          attachment: uploadedAttachment,
+          createdAt: new Date().toISOString()
+        });
+
+        if (marksKey) {
+          paper.answerKeyIncluded = true;
+        }
+
+        await updatePaperSolutionsInRemote(paper);
+
+        persistLocalState(true);
+        renderAll();
+        if (activeViewingPaperId === paper.id) {
+          renderPaperViewerContent(paper);
+        }
+        closeAddSolutionModal();
+        showToast('Solution PDF/Image published across all devices!', 'success');
+      } catch (err) {
+        showToast(err.message || 'Could not publish solution.', 'error');
+      } finally {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Publish Solution';
+      }
+    }
+
+    async function handleDeletePaper(paperId, closeViewerAfter = false) {
+      const paper = papers.find((p) => p.id === paperId);
+      if (!paper) {
+        showToast('Paper not found.', 'error');
+        return;
+      }
+      if (!canDeletePaper(paper)) {
+        showToast('Only the original uploader or an Admin can delete this paper.', 'error');
+        return;
+      }
+
+      try {
+        await deletePaperFromRemote(paper);
+        papers = papers.filter((p) => p.id !== paperId);
+        persistLocalState(true);
+        populateFilterDropdowns();
+        renderAll();
+        if (closeViewerAfter || activeViewingPaperId === paperId) {
+          closePaperViewerModal();
+        }
+        showToast('Paper deleted.', 'info');
+      } catch (err) {
+        showToast('Could not delete paper: ' + err.message, 'error');
+      }
+    }
+
+    async function handleDeleteSolution(paperId, solutionId) {
+      const paper = papers.find((p) => p.id === paperId);
+      if (!paper || !Array.isArray(paper.solutions)) {
+        showToast('Paper or solution not found.', 'error');
+        return;
+      }
+      const targetSol = paper.solutions.find((s) => s.id === solutionId);
+      if (!targetSol) {
+        showToast('Solution not found.', 'error');
+        return;
+      }
+      if (!canDeleteSolution(targetSol)) {
+        showToast('Only the student who added this solution or an Admin can delete it.', 'error');
+        return;
+      }
+
+      const previousSolutions = [...paper.solutions];
+      paper.solutions = paper.solutions.filter((s) => s.id !== solutionId);
+
+      try {
+        await updatePaperSolutionsInRemote(paper);
+
+        const solStoragePath = targetSol.storagePath || (targetSol.attachment && targetSol.attachment.storagePath);
+        if (solStoragePath && supabaseClient && hasSupabaseConfigured()) {
+          try {
+            await supabaseClient.storage.from(STORAGE_BUCKET_NAME).remove([solStoragePath]);
+          } catch (e) {}
+        }
+
+        persistLocalState(true);
+        renderAll();
+        if (activeViewingPaperId === paper.id) {
+          renderPaperViewerContent(paper);
+        }
+        showToast('Solution deleted.', 'info');
+      } catch (err) {
+        paper.solutions = previousSolutions;
+        showToast('Could not delete solution: ' + err.message, 'error');
+      }
+    }
+
+    // -----------------------------------------------------------------------
+    // 10. USER MANUAL & STUDENT FEEDBACK MODALS
+    // -----------------------------------------------------------------------
+    function openManualModal() {
+      const modal = document.getElementById('user-manual-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeManualModal() {
+      const modal = document.getElementById('user-manual-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function openFeedbackModal() {
+      document.getElementById('feedback-form').reset();
+      const modal = document.getElementById('feedback-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('feedback-message-input').focus();
+    }
+
+    function closeFeedbackModal() {
+      const modal = document.getElementById('feedback-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    async function handleFeedbackSubmit(event) {
+      event.preventDefault();
+      const studentInfo = document.getElementById('feedback-student-info').value.trim() || 'Anonymous Student';
+      const message = document.getElementById('feedback-message-input').value.trim();
+
+      if (!message) {
+        showToast('Please enter your feedback message.', 'error');
+        return;
+      }
+
+      const item = {
+        id: 'fb_' + Date.now(),
+        studentInfo,
+        message,
+        createdAt: new Date().toISOString()
+      };
+
+      feedbackItems.unshift(item);
+      persistLocalState(true);
+      closeFeedbackModal();
+      showToast('Thank you! Your feedback has been submitted.', 'success');
+
+      try {
+        await pushFeedbackToRemote(item);
+      } catch (e) {}
+    }
+
+    // -----------------------------------------------------------------------
+    // 11. ADMIN AUTHENTICATION & ADMIN CONTROL CENTER
+    // -----------------------------------------------------------------------
+    function handleAdminButtonClick() {
+      if (isAdminUnlocked) {
+        openAdminDashboardModal('customize');
+      } else {
+        openAdminLoginModal();
+      }
+    }
+
+    function openAdminLoginModal() {
+      document.getElementById('admin-login-form').reset();
+      const errEl = document.getElementById('admin-login-error');
+      errEl.classList.add('hidden');
+      errEl.textContent = '';
+      const modal = document.getElementById('admin-login-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+      document.getElementById('admin-passcode-input').focus();
+    }
+
+    function closeAdminLoginModal() {
+      const modal = document.getElementById('admin-login-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function handleAdminLoginSubmit(event) {
+      event.preventDefault();
+      const entered = document.getElementById('admin-passcode-input').value;
+      const expected = settings.adminPasscode || 'admin123';
+      const errEl = document.getElementById('admin-login-error');
+
+      if (entered === expected) {
+        isAdminUnlocked = true;
+        closeAdminLoginModal();
+        applyThemeAndBranding();
+        renderPapersGrid();
+        showToast('Admin mode unlocked.', 'success');
+        openAdminDashboardModal('customize');
+      } else {
+        errEl.textContent = 'Incorrect passcode. Please try again.';
+        errEl.classList.remove('hidden');
+      }
+    }
+
+    function lockAdminMode() {
+      isAdminUnlocked = false;
+      closeAdminDashboardModal();
+      applyThemeAndBranding();
+      renderPapersGrid();
+      showToast('Admin mode locked.', 'info');
+    }
+
+    function openAdminDashboardModal(tab = 'customize') {
+      if (!isAdminUnlocked) {
+        openAdminLoginModal();
+        return;
+      }
+
+      document.getElementById('admin-brand-title').value = settings.brandTitle || 'PYQHub';
+      document.getElementById('admin-college-tag').value = settings.collegeTag || 'Digboi College';
+      document.getElementById('admin-accent-color').value = settings.accentColor || '#2563eb';
+      document.getElementById('admin-default-theme').value = settings.defaultTheme || 'dark';
+      document.getElementById('admin-new-passcode').value = '';
+
+      document.getElementById('backend-provider-select').value = backendConfig.provider || 'supabase';
+      document.getElementById('supabase-url').value = backendConfig.supabaseUrl || DEFAULT_SUPABASE_URL;
+      document.getElementById('supabase-anon-key').value = backendConfig.supabaseAnonKey || DEFAULT_SUPABASE_KEY;
+      document.getElementById('firebase-db-url').value = backendConfig.firebaseDbUrl || '';
+      document.getElementById('firebase-auth-secret').value = backendConfig.firebaseAuthSecret || '';
+      toggleBackendFields();
+      renderAdminFeedbackList();
+      resetConfirmationUi();
+
+      switchAdminTab(tab);
+      const modal = document.getElementById('admin-dashboard-modal');
+      modal.classList.remove('hidden');
+      modal.classList.add('flex');
+    }
+
+    function closeAdminDashboardModal() {
+      const modal = document.getElementById('admin-dashboard-modal');
+      modal.classList.add('hidden');
+      modal.classList.remove('flex');
+    }
+
+    function switchAdminTab(tabName) {
+      currentAdminTab = tabName;
+      const tabs = ['customize', 'backend', 'feedback', 'data'];
+      tabs.forEach((t) => {
+        const btn = document.getElementById(`admintab-${t}`);
+        const panel = document.getElementById(`admin-panel-${t}`);
+        const active = t === tabName;
+        if (btn) {
+          btn.className = `px-3.5 py-2 text-xs font-bold rounded-t-xl border-b-2 cursor-pointer ${
+            active
+              ? 'accent-border accent-text bg-slate-50 dark:bg-slate-800/60'
+              : 'border-transparent text-slate-500 dark:text-slate-400 hover:text-slate-800 dark:hover:text-slate-200'
+          }`;
+        }
+        if (panel) {
+          panel.classList.toggle('hidden', !active);
+        }
+      });
+    }
+
+    function setAccentPreset(hex) {
+      document.getElementById('admin-accent-color').value = hex;
+    }
+
+    function saveAdminCustomization() {
+      const newTitle = document.getElementById('admin-brand-title').value.trim() || 'PYQHub';
+      const newCollege = document.getElementById('admin-college-tag').value.trim() || 'Digboi College';
+      const newAccent = document.getElementById('admin-accent-color').value || '#2563eb';
+      const newTheme = document.getElementById('admin-default-theme').value || 'dark';
+      const newPass = document.getElementById('admin-new-passcode').value.trim();
+
+      settings.brandTitle = newTitle;
+      settings.collegeTag = newCollege;
+      settings.accentColor = newAccent;
+      settings.defaultTheme = newTheme;
+      if (newPass) {
+        settings.adminPasscode = newPass;
+      }
+
+      persistLocalState(true);
+      applyThemeAndBranding();
+      showToast('Branding and theme saved.', 'success');
+    }
+
+    function toggleBackendFields() {
+      const provider = document.getElementById('backend-provider-select').value;
+      document.getElementById('supabase-config-fields').classList.toggle('hidden', provider !== 'supabase');
+      document.getElementById('firebase-config-fields').classList.toggle('hidden', provider !== 'firebase');
+    }
+
+    async function saveBackendSettings() {
+      backendConfig = {
+        provider: document.getElementById('backend-provider-select').value,
+        supabaseUrl: normalizeSupabaseUrl(document.getElementById('supabase-url').value),
+        supabaseAnonKey: document.getElementById('supabase-anon-key').value.trim(),
+        firebaseDbUrl: document.getElementById('firebase-db-url').value.trim(),
+        firebaseAuthSecret: document.getElementById('firebase-auth-secret').value.trim()
+      };
+      persistLocalState(true);
+      initSupabaseClient();
+      await syncNowFromRemote(true);
+    }
+
+    function copySupabaseSetupSql() {
+      const sqlEl = document.getElementById('supabase-setup-sql-box');
+      if (!sqlEl) return;
+      const range = document.createRange();
+      range.selectNodeContents(sqlEl);
+      const selection = window.getSelection();
+      selection.removeAllRanges();
+      selection.addRange(range);
+      try {
+        document.execCommand('copy');
+        showToast('Supabase SQL setup copied to clipboard!', 'success');
+      } catch (e) {
+        showToast('Select and copy the SQL block manually.', 'info');
+      }
+      selection.removeAllRanges();
+    }
+
+    function renderAdminFeedbackList() {
+      document.getElementById('admin-feedback-count').textContent = String(feedbackItems.length);
+      const listEl = document.getElementById('admin-feedback-list');
+      if (!listEl) return;
+
+      if (feedbackItems.length === 0) {
+        listEl.innerHTML = `<p class="text-xs text-slate-500 dark:text-slate-400 italic py-4 text-center">No student feedback submitted yet.</p>`;
+        return;
+      }
+
+      listEl.innerHTML = feedbackItems.map((fb) => `
+        <div class="rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/60 p-3.5 flex items-start justify-between gap-3">
+          <div class="space-y-1">
+            <div class="text-xs font-bold text-slate-900 dark:text-white">${escapeHtml(fb.studentInfo)} <span class="font-normal text-slate-400">• ${formatDate(fb.createdAt)}</span></div>
+            <p class="text-xs text-slate-700 dark:text-slate-300 whitespace-pre-wrap">${escapeHtml(fb.message)}</p>
+          </div>
+          <button type="button" data-action="delete-feedback" data-feedback-id="${escapeHtml(fb.id)}" title="Remove Feedback" class="p-1.5 rounded-lg text-red-600 dark:text-red-400 hover:bg-red-500/10 cursor-pointer shrink-0">
+            ${icon('trash', 'w-4 h-4')}
+          </button>
+        </div>
+      `).join('');
+    }
+
+    function deleteFeedbackItem(id) {
+      if (!isAdminUnlocked) return;
+      feedbackItems = feedbackItems.filter((f) => f.id !== id);
+      persistLocalState(true);
+      renderAdminFeedbackList();
+      showToast('Feedback item removed.', 'info');
+    }
+
+    function exportArchiveJson() {
+      const payload = {
+        exportedAt: new Date().toISOString(),
+        settings: { ...settings, adminPasscode: undefined },
+        papers,
+        feedback: feedbackItems
+      };
+      const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `pyqhub-backup-${new Date().toISOString().slice(0, 10)}.json`;
+      a.click();
+      URL.revokeObjectURL(url);
+      showToast('JSON backup exported.', 'success');
+    }
+
+    function importArchiveJson(event) {
+      if (!isAdminUnlocked) return;
+      const file = event.target.files && event.target.files[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        try {
+          const parsed = JSON.parse(reader.result);
+          if (Array.isArray(parsed.papers)) {
+            papers = parsed.papers;
+          }
+          if (Array.isArray(parsed.feedback)) {
+            feedbackItems = parsed.feedback;
+          }
+          if (parsed.settings && typeof parsed.settings === 'object') {
+            settings = { ...settings, ...parsed.settings, adminPasscode: settings.adminPasscode };
+          }
+          persistLocalState(true);
+          applyThemeAndBranding();
+          populateFilterDropdowns();
+          renderAll();
+          renderAdminFeedbackList();
+          showToast('Archive imported successfully.', 'success');
+        } catch (err) {
+          showToast('Invalid JSON backup file.', 'error');
+        }
+      };
+      reader.readAsText(file);
+      event.target.value = '';
+    }
+
+    function resetConfirmationUi() {
+      const row = document.getElementById('reset-confirm-row');
+      if (!row) return;
+      row.innerHTML = `
+        <button id="reset-first-btn" type="button" onclick="promptResetConfirmation()" class="px-4 py-2 rounded-xl bg-red-600 hover:bg-red-700 text-white text-xs font-bold cursor-pointer">
+          Reset All Data to Blank
+        </button>
+      `;
+    }
+
+    function promptResetConfirmation() {
+      if (!isAdminUnlocked) return;
+      const row = document.getElementById('reset-confirm-row');
+      if (!row) return;
+      row.innerHTML = `
+        <span class="text-xs font-bold text-red-700 dark:text-red-300">Are you sure? This cannot be undone:</span>
+        <button type="button" onclick="executeResetToBlank()" class="px-3.5 py-1.5 rounded-xl bg-red-700 hover:bg-red-800 text-white text-xs font-bold cursor-pointer">
+          Yes, Wipe Everything
+        </button>
+        <button type="button" onclick="resetConfirmationUi()" class="px-3.5 py-1.5 rounded-xl border border-slate-300 dark:border-slate-600 text-xs font-semibold cursor-pointer">
+          Cancel
+        </button>
+      `;
+    }
+
+    function executeResetToBlank() {
+      if (!isAdminUnlocked) return;
+      papers = [];
+      feedbackItems = [];
+      activeStreamFilter = '';
+      persistLocalState(true);
+      populateFilterDropdowns();
+      renderAll();
+      renderAdminFeedbackList();
+      resetConfirmationUi();
+      showToast('Portal reset to a blank slate.', 'success');
+    }
+
+    // -----------------------------------------------------------------------
+    // 12. UTILITIES, DELEGATED CLICK LISTENER & KEYBOARD SHORTCUTS
+    // -----------------------------------------------------------------------
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const colorMap = {
+        success: 'bg-emerald-600 text-white',
+        error: 'bg-red-600 text-white',
+        info: 'bg-slate-800 dark:bg-slate-700 text-white'
+      };
+
+      const toast = document.createElement('div');
+      toast.className = `${colorMap[type] || colorMap.info} pointer-events-auto rounded-xl px-4 py-2.5 text-xs sm:text-sm font-semibold shadow-lg transition`;
+      toast.textContent = message;
+      container.appendChild(toast);
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 3000);
+    }
+
+    function escapeHtml(str) {
+      return String(str || '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function formatDate(isoString) {
+      if (!isoString) return '';
+      const d = new Date(isoString);
+      if (Number.isNaN(d.getTime())) return '';
+      return d.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+    }
+
+    // Delegated click handler for stream pills, paper cards, downloads, solutions, and deletes
+    document.addEventListener('click', (event) => {
+      const streamBtn = event.target.closest('[data-stream-filter]');
+      if (streamBtn) {
+        selectStreamFilter(streamBtn.getAttribute('data-stream-filter') || '');
+        return;
+      }
+
+      const actionEl = event.target.closest('[data-action]');
+      if (!actionEl) return;
+
+      const action = actionEl.getAttribute('data-action');
+      const paperId = actionEl.getAttribute('data-paper-id') || '';
+      const solutionId = actionEl.getAttribute('data-solution-id') || '';
+      const feedbackId = actionEl.getAttribute('data-feedback-id') || '';
+
+      if (action === 'add-solution') {
+        event.stopPropagation();
+        openAddSolutionModal(paperId);
+      } else if (action === 'download-paper') {
+        event.stopPropagation();
+        downloadAttachmentById(paperId);
+      } else if (action === 'download-solution') {
+        event.stopPropagation();
+        downloadAttachmentById(paperId, solutionId);
+      } else if (action === 'delete-paper') {
+        event.stopPropagation();
+        handleDeletePaper(paperId, false);
+      } else if (action === 'delete-paper-viewer') {
+        event.stopPropagation();
+        handleDeletePaper(paperId, true);
+      } else if (action === 'delete-solution') {
+        event.stopPropagation();
+        handleDeleteSolution(paperId, solutionId);
+      } else if (action === 'delete-feedback') {
+        event.stopPropagation();
+        deleteFeedbackItem(feedbackId);
+      } else if (action === 'view-paper') {
+        openPaperViewerModal(paperId);
+      }
+    });
+
+    // Keyboard shortcuts: '/' focuses search, 'Escape' closes open modals
+    document.addEventListener('keydown', (event) => {
+      const tag = document.activeElement ? document.activeElement.tagName.toLowerCase() : '';
+      const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+
+      if (event.key === '/' && !isTyping) {
+        event.preventDefault();
+        const searchEl = document.getElementById('global-search-input');
+        if (searchEl) searchEl.focus();
+      } else if (event.key === 'Escape') {
+        closeAddPyqModal();
+        closePaperViewerModal();
+        closeAddSolutionModal();
+        closeManualModal();
+        closeAuthModal();
+        closeFeedbackModal();
+        closeAdminLoginModal();
+        closeAdminDashboardModal();
+      }
+    });
+
+    // Initial boot
+    document.addEventListener('DOMContentLoaded', async () => {
+      hydrateStaticIcons();
+      applyThemeAndBranding();
+      populateFilterDropdowns();
+      renderAll();
+
+      initSupabaseClient();
+      if (supabaseClient) {
+        try {
+          const { data } = await supabaseClient.auth.getSession();
+          currentUser = data && data.session ? data.session.user : null;
+          updateAuthUi();
+        } catch (e) {}
+      }
+
+      if (backendConfig.provider !== 'local') {
+        await syncNowFromRemote(false);
+      }
+    });
+  </script>
+</body>
+</html>
