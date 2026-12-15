@@ -220,7 +220,7 @@
       </div>
     </section>
 
-    <!-- Stream Filter Pills (Exact 8 Streams + All) -->
+    <!-- Stream Filter Pills (All Streams) -->
     <section aria-label="Academic stream filters" class="bg-white dark:bg-slate-900/80 border border-slate-200 dark:border-slate-800 rounded-2xl p-3 sm:p-4 shadow-sm">
       <div class="flex items-center justify-between gap-2 mb-2.5">
         <span class="text-xs font-bold uppercase tracking-wider text-slate-500 dark:text-slate-400">Streams &amp; Classes</span>
@@ -780,7 +780,7 @@
       <div class="p-5 overflow-y-auto space-y-4 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
         <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-4">
           <h4 class="font-bold text-slate-900 dark:text-white mb-1">1. Supported Streams &amp; Classes</h4>
-          <p>PYQHub is built for everyone across <strong>12th Science</strong>, <strong>12th Commerce</strong>, <strong>B.A</strong>, <strong>B.Com</strong>, <strong>B.Sc</strong>, <strong>M.Sc Physics</strong>, <strong>M.Sc Life Science</strong>, and <strong>M.Com</strong>.</p>
+          <p>PYQHub is built for everyone across <strong>12th Science</strong>, <strong>12th Commerce</strong>, <strong>B.A</strong>, <strong>B.Com</strong>, <strong>B.Sc</strong>, <strong>B.Voc</strong>, <strong>M.Sc Physics</strong>, <strong>M.Sc Life Science</strong>, and <strong>M.Com</strong>.</p>
         </div>
 
         <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-4">
@@ -1242,13 +1242,14 @@ using (
     const DEFAULT_SUPABASE_KEY = 'sb_publishable_tZsmSfl-qVHivOwCzjJVcA__SPfVy7H';
     const STORAGE_BUCKET_NAME = 'pyqhub-files';
 
-    // Exact 8 streams required across the application
+    // Supported streams across the application
     const STREAMS = [
       '12th Science',
       '12th Commerce',
       'B.A',
       'B.Com',
       'B.Sc',
+      'B.Voc',
       'M.Sc Physics',
       'M.Sc Life Science',
       'M.Com'
